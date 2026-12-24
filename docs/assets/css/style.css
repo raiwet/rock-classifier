@@ -21,6 +21,9 @@
 /* Minerals tucked away until they're needed */
 .more-minerals { margin-top: 1rem; }
 .more-minerals summary { padding: 0.4rem 0; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+.more-minerals textarea { margin-top: 0.2rem; font-variant-numeric: tabular-nums; white-space: pre; overflow-x: auto; }
+.paste-status { margin: 0.4rem 0 0.8rem; }
+.paste-status:empty { display: none; }
 .more-minerals .amount-boxes { margin: 0.5rem 0 1.2rem; }
 
 /* The amounts */
@@ -52,6 +55,8 @@
 .field-code { fill: var(--text-muted); font-size: 10px; text-anchor: middle; pointer-events: none; }
 .current-code { fill: var(--brand-ink); font-weight: 600; }
 .pole { fill: var(--text); font-size: 13px; font-weight: 600; text-anchor: middle; }
+.tick { fill: var(--text-muted); font-size: 11px; text-anchor: middle; }
+.tick-up { text-anchor: end; }
 .pole-left { text-anchor: start; }
 .pole-right { text-anchor: end; }
 .rock-point { fill: var(--text); stroke: var(--bg); stroke-width: 3; pointer-events: none; }

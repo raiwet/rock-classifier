@@ -8,6 +8,10 @@
 //              or { problem } when it can't name the rock. Add `same` when names that differ only
 //              in word order should count as one in "What it could be". Its limits belong in a chart
 //              (see charts.js), so they're drawn as well as used.
+//   assay      true for a chemical analysis, which is off by a share of each number, and
+//              needn't add up to exactly 100
+// A rock type whose conventions answer different questions is `unrelated`, so they aren't compared.
+// Naming from chemistry is in chemistry.js.
 // Nothing here touches the page. Where the limits come from is in the README.
 const Conventions = (function () {
 	const sum = list => list.reduce((total, value) => total + (value || 0), 0);
@@ -366,14 +370,15 @@ const Conventions = (function () {
 			{ id: 'iugs', name: 'IUGS', source: 'IUGS (Fettes and Desmons, 2007)', charts: [], inputs: METAMORPHIC_BOXES, questions: [FOLIATION], classify: classifyMetamorphic },
 			{ id: 'bgs', name: 'BGS', source: 'British Geological Survey (Robertson, 1999)', charts: [METASEDIMENT], inputs: METAMORPHIC_BOXES, questions: [PROTOLITH, FOLIATION], classify: classifyBgs },
 		] },
+		{ id: 'chemistry', name: 'Chemistry', pick: 'Kind of rock', unrelated: true, paste: true, conventions: Chemistry.CONVENTIONS },
 	];
-	const CHARTS = [METASEDIMENT, PLUTONIC.above, PLUTONIC.below, VOLCANIC.above, VOLCANIC.below, ULTRAMAFIC, ULTRAMAFIC_HORNBLENDE, GABBRO_PYROXENE, GABBRO_OLIVINE, GABBRO_HORNBLENDE, FOLK, ARENITE, WACKE];
+	const CHARTS = [METASEDIMENT, PLUTONIC.above, PLUTONIC.below, VOLCANIC.above, VOLCANIC.below, ULTRAMAFIC, ULTRAMAFIC_HORNBLENDE, GABBRO_PYROXENE, GABBRO_OLIVINE, GABBRO_HORNBLENDE, FOLK, ARENITE, WACKE, ...Chemistry.CHARTS];
 
 	// Names a rock. amounts are numbers, or null for a box left empty.
 	const classify = (convention, amounts, answers = {}) => convention.classify(convention.prepare ? convention.prepare(amounts) : amounts, answers);
 
 	// The names it could have if every amount typed in were off by up to `margin` points, and
-	// how often each came up. The random numbers start the same every time, so the same rock
+	// how often each came up. For a chemical analysis it's off by up to that % of each number. The random numbers start the same every time, so the same rock
 	// always gets the same answer.
 	const TRIES = 2000;
 	function nearby(convention, typed, answers, margin) {
@@ -381,7 +386,7 @@ const Conventions = (function () {
 		let seed = 1, named = 0;
 		const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647; };
 		for (let i = 0; i < TRIES; i++) {
-			const moved = Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, value > 0 && value !== true ? Math.max(0, value + (2 * random() - 1) * margin * scale) : value]));
+			const moved = Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, value > 0 && value !== true ? Math.max(0, value + (2 * random() - 1) * margin * (convention.assay ? value / 100 : scale)) : value]));
 			const { name, same = name } = convention.classify(moved, answers);
 			if (!name) continue;
 			named++;

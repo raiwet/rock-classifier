@@ -7,7 +7,7 @@
 	Everything happens on your device. Nothing is sent, and the Content-Security-Policy below
 	stops the page from making data requests. What's typed in is kept until the tab is closed.
 
-	The conventions and their limits are in conventions.js, the chart geometry is in charts.js,
+	The conventions and their limits are in conventions.js (chemistry.js for analyses), the chart geometry is in charts.js,
 	the descriptions are in rocks.js, and the page is in app.js.
 -->
 <html lang="en">
@@ -42,7 +42,7 @@
 		<link rel="stylesheet" href="assets/css/style.css">
 		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
 		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
-		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view convention-sandstone convention-limestone convention-metamorphic plagioclase-type texture foliation protolith margin"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view convention-sandstone convention-limestone convention-metamorphic convention-chemistry plagioclase-type texture foliation protolith margin"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
 		<script src="/projects/assets/js/2026-12-23/choices.js"></script>  <!-- tap a picked answer again to unpick it -->
 		<script src="/projects/assets/js/2026-12-23/pin.js" defer></script>  <!-- the bar stays at the top while scrolling -->
 		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
@@ -81,7 +81,7 @@
 			</section>
 			<section id="nearby" hidden>
 				<h2>What it could be</h2>
-				<p>If each amount could be off by:</p>
+				<p id="margin-note">If each amount could be off by:</p>
 				<div class="choices" role="radiogroup" aria-label="How far off each amount could be">
 					<label><input type="radio" name="margin" value="2"><span>±2</span></label>
 					<label><input type="radio" name="margin" value="5" checked><span>±5</span></label>
@@ -112,6 +112,7 @@
 						<p><b>The diamond</b> is two triangles back to back. Quartz is the top, and feldspathoids are the bottom. They don’t crystallize together, so a rock is in one half or the other.</p>
 						<p><b>An example.</b> A rock has 25% quartz, 22% alkali feldspar, 40% plagioclase and 13% biotite. Leave out the biotite, and the other three add up to 87. Out of 100, that’s 29 quartz, 25 alkali feldspar and 46 plagioclase. Quartz is between 20 and 60, so it’s in the granite row. Plagioclase is 46 of the 71 feldspar, or just under 65%, so it’s a monzogranite, right beside the line to granodiorite.</p>
 						<p>The filled field is your rock’s, and the dot is where it sits in it. Tap any other field for its name and description. A dot near a line means either name is fair.</p>
+						<p><b>The square charts</b> under Chemistry are ordinary graphs: read one number along the bottom and the other up the side.</p>
 					</section>
 					<section class="part">
 						<h3>What it could be</h3>
@@ -121,7 +122,7 @@
 						<h3>Plutonic and volcanic</h3>
 						<p>These use the IUGS double triangle (QAPF): quartz, alkali feldspar, plagioclase and feldspathoids, rescaled to 100 without the dark minerals. Albite (An0 to An5) counts as alkali feldspar. Over 90% dark minerals, it’s ultramafic and named from olivine, pyroxene and hornblende.</p>
 						<p>Gabbro and diorite share a field. Plagioclase above An50 makes it gabbro, and under 10% dark minerals makes it anorthosite.</p>
-						<p>Many lavas are too fine-grained, or too glassy, to name this way. Those need their chemistry (the TAS chart), which this tool doesn’t do.</p>
+						<p>Many lavas are too fine-grained, or too glassy, to name this way. Those need a chemical analysis: use <b>Chemistry</b>.</p>
 					</section>
 					<section class="part">
 						<h3>Sandstone</h3>
@@ -141,10 +142,20 @@
 						<p>Greenschist, blueschist, granulite, hornfels, migmatite and mylonite depend on more than amounts, so this won’t suggest them.</p>
 					</section>
 					<section class="part">
-						<h3>S-type, I-type, tholeiitic and calc-alkaline</h3>
-						<p>This tool can’t tell you these. They describe where a magma came from and how it changed, and they need a chemical analysis.</p>
-						<p><b>Granite types.</b> Hornblende and titanite point to I-type (from igneous rock). Cordierite, garnet, sillimanite and muscovite together point to S-type (from sediment). Muscovite alone doesn’t settle it, because very evolved I-types have it too. The chemical test is how much aluminium there is next to calcium, sodium and potassium: above 1.1 suggests S-type.</p>
-						<p><b>Magma series.</b> Tholeiitic and calc-alkaline rocks can have the same minerals. They’re split with an AFM chart (alkalis, iron and magnesium) or with trace elements. In old or altered volcanic rocks, trace elements are safer, because alkalis move.</p>
+						<h3>Chemistry</h3>
+						<p>Type in a whole-rock analysis, or open <b>Paste from a spreadsheet</b> and paste the row of names with a row of numbers. Labs often give all the iron as one number: put it under Fe₂O₃ or FeO, whichever the lab used, and leave the other empty.</p>
+						<p><b>Volcanic</b> names the lava on the TAS chart, which is total alkalis (sodium and potassium) against silica. Water and gases are taken out first. Lavas very rich in magnesium, like komatiite, are named before the chart is used.</p>
+						<p><b>Granite</b> works out how much aluminium there is next to calcium, sodium and potassium. It doesn’t name the rock: for that, use its minerals under Plutonic.</p>
+					</section>
+					<section class="part">
+						<h3>Tholeiitic or calc-alkaline</h3>
+						<p>There are up to four answers, because no single one is reliable. The <b>AFM</b> chart works on fresh rock. <b>Zr/Y</b> and <b>Th/Yb</b> use elements that stay put, so they’re better for altered rock and old greenstone belts. The <b>Jensen</b> chart uses aluminium, iron, titanium and magnesium, which move less than alkalis, and it’s common for Archean lavas.</p>
+						<p>Zr/Y and Th/Yb were tuned on arcs and greenstone belts. They can call an ocean-island or plateau basalt calc-alkaline when it’s really tholeiitic: basalt from Kīlauea in Hawaii is one. None of these apply to alkaline rocks.</p>
+					</section>
+					<section class="part">
+						<h3>S-type and I-type granites</h3>
+						<p>I-type granites melted from igneous rock, and S-types from sediment. An aluminium index over 1.1 points to S-type, and under 1 points to I-type. In between, it could be either.</p>
+						<p>Back it up with the minerals. Hornblende and titanite point to I-type. Cordierite, garnet, sillimanite and muscovite together point to S-type. Muscovite alone doesn’t settle it, because very evolved I-types have it too. A-type granites can’t be picked out with this index alone.</p>
 					</section>
 					<section class="part">
 						<h3>What to watch for</h3>
@@ -175,6 +186,7 @@
 			</dialog>
 		</main>
 		<script src="assets/js/charts.js"></script>
+		<script src="assets/js/chemistry.js"></script>
 		<script src="assets/js/conventions.js"></script>
 		<script src="assets/js/rocks.js"></script>
 		<script src="assets/js/app.js"></script>

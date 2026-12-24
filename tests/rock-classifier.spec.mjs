@@ -6,7 +6,7 @@ import { test, expect, toolTests } from './.site/tests/kit/common.mjs';
 toolTests({ name: 'Rock Classifier' });
 
 const script = name => fs.readFile(`../docs/assets/js/${name}.js`, 'utf8');
-const { Charts, Conventions, Rocks } = vm.runInNewContext(`${await script('charts')}; ${await script('conventions')}; ${await script('rocks')}; ({ Charts, Conventions, Rocks })`);
+const { Charts, Conventions, Rocks, Chemistry } = vm.runInNewContext(`${await script('charts')}; ${await script('chemistry')}; ${await script('conventions')}; ${await script('rocks')}; ({ Charts, Conventions, Rocks, Chemistry })`);
 const conventionOf = (type, id) => { const { conventions } = Conventions.ROCK_TYPES.find(rock => rock.id === type); return conventions.find(convention => convention.id === id) || conventions[0]; };
 // Boxes that aren't given are left empty, as on the page
 const classify = (type, id, amounts, answers) => {
@@ -114,9 +114,9 @@ test('every box has a short name for the bar, and no two in a rock type share on
 });
 
 test('every rock it can name has a description', () => {
-	const names = Conventions.CHARTS.flatMap(chart => chart.fields.map(field => field.name)).filter(name => name !== 'No volcanic name');
+	const names = Conventions.CHARTS.filter(chart => chart.id !== 'jensen').flatMap(chart => chart.fields.map(field => field.name)).filter(name => name !== 'No volcanic name');
 	// The ones that aren't fields on a chart
-	names.push('Olivine norite', 'Olivine gabbronorite', 'Pyroxene hornblende gabbro', 'Pyroxene hornblende norite', 'Pyroxene hornblende gabbronorite', 'Peridotite', 'Ultramafic rock', 'Ultramafic volcanic rock', 'Mudrock', 'Mudstone', 'Wackestone', 'Packstone', 'Grainstone', 'Floatstone', 'Rudstone', 'Boundstone', 'Crystalline carbonate',
+	names.push('Komatiite', 'Meimechite', 'Picrite', 'Boninite', 'Komatiitic basalt', 'Transitional', 'Olivine norite', 'Olivine gabbronorite', 'Pyroxene hornblende gabbro', 'Pyroxene hornblende norite', 'Pyroxene hornblende gabbronorite', 'Peridotite', 'Ultramafic rock', 'Ultramafic volcanic rock', 'Mudrock', 'Mudstone', 'Wackestone', 'Packstone', 'Grainstone', 'Floatstone', 'Rudstone', 'Boundstone', 'Crystalline carbonate',
 		'Slate', 'Phyllite', 'Schist', 'Gneiss', 'Granofels', 'Quartzite', 'Serpentinite', 'Marble', 'Pure marble', 'Calc-silicate rock', 'Carbonate-silicate rock', 'Metacarbonate rock', 'Eclogite', 'Amphibolite', 'Metafelsic rock', 'Metamafic rock', 'Meta-ultramafic rock');
 	for (const name of names) {
 		const parts = name.split(/,? or |, /), found = Rocks.describe(name);
@@ -129,6 +129,59 @@ test('every rock it can name has a description', () => {
 	expect(Rocks.describe('Foid-bearing syenite')[0].text).toContain('under 10% feldspathoid');
 });
 
+// Certified analyses of real rocks: US Geological Survey reference materials
+const BHVO2 = { sio2: 49.9, tio2: 2.73, al2o3: 13.5, fe2o3: 12.3, mgo: 7.23, cao: 11.4, na2o: 2.22, k2o: 0.52, p2o5: 0.27, zr: 172, y: 26, th: 1.2, yb: 2 };  // tholeiitic basalt, Hawaii
+const BCR2 = { sio2: 54.1, tio2: 2.26, al2o3: 13.5, fe2o3: 13.8, mgo: 3.59, cao: 7.12, na2o: 3.16, k2o: 1.79, p2o5: 0.35, zr: 188, y: 37, th: 6.2, yb: 3.5 };  // Columbia River flood basalt
+const GSP2 = { sio2: 66.6, tio2: 0.66, al2o3: 14.9, fe2o3: 4.9, mgo: 0.96, cao: 2.1, na2o: 2.78, k2o: 5.38, p2o5: 0.29 };  // granodiorite, Silver Plume, Colorado
+test('names lavas from their chemistry', () => {
+	const hawaii = classify('chemistry', 'lava', BHVO2), facts = hawaii.facts.join(' ');
+	expect(hawaii.name).toBe('Basalt');
+	expect(facts).toContain('AFM chart: tholeiitic.');
+	expect(facts).toContain('Zr/Y 6.62: calc-alkaline.');  // wrong, and known to be for ocean islands: the note says so
+	expect(hawaii.notes.join(' ')).toContain('ocean islands');
+	expect(classify('chemistry', 'lava', BCR2).name).toBe('Basaltic andesite');
+	expect(classify('chemistry', 'lava', BCR2).facts.join(' ')).toContain('AFM chart: tholeiitic.');
+	const lava = (sio2, na2o, k2o, rest = {}) => classify('chemistry', 'lava', { sio2, na2o, k2o, al2o3: 100 - sio2 - na2o - k2o, ...rest }).name;
+	for (const [sio2, na2o, k2o, name] of [[43, 1, 1, 'Picrobasalt'], [60, 3, 2, 'Andesite'], [67, 4, 2, 'Dacite'], [75, 4, 4, 'Rhyolite'], [49, 4, 2, 'Trachybasalt'], [53, 5, 2, 'Basaltic trachyandesite'], [58, 5, 3.5, 'Trachyandesite'], [65, 6, 5, 'Trachyte or trachydacite'], [44, 4, 2, 'Tephrite or basanite'], [49, 6, 3.5, 'Phonotephrite'], [53, 8, 4, 'Tephriphonolite'], [57, 9, 5, 'Phonolite'], [40, 6, 4, 'Foidite']]) expect(lava(sio2, na2o, k2o), name).toBe(name);
+	const rest = (sio2, mgo, tio2) => ({ mgo, tio2, al2o3: 100 - sio2 - mgo - tio2 - 0.5 });
+	expect(lava(45, 0.4, 0.1, rest(45, 28, 0.3))).toBe('Komatiite');
+	expect(lava(42, 0.4, 0.1, rest(42, 28, 2.5))).toBe('Meimechite');
+	expect(lava(46, 0.4, 0.1, rest(46, 14, 1))).toBe('Picrite');
+	expect(lava(56, 0.4, 0.1, rest(56, 11, 0.3))).toBe('Boninite');
+	expect(classify('chemistry', 'lava', { sio2: 50 }).problem).toContain('Na\u2082O and K\u2082O');
+	// Total iron gives the same answer whichever way the lab wrote it
+	const { fe2o3, ...others } = BHVO2;
+	expect(classify('chemistry', 'lava', { ...others, feo: fe2o3 * 0.8998 }).facts.join(' ')).toContain('AFM chart: tholeiitic.');
+	// A typical Cascades-style andesite is calc-alkaline
+	expect(classify('chemistry', 'lava', { sio2: 60, tio2: 0.7, al2o3: 17.3, fe2o3: 6.2, mgo: 3.2, cao: 6.3, na2o: 4, k2o: 1.6 }).facts.join(' ')).toContain('AFM chart: calc-alkaline.');
+	expect(classify('chemistry', 'lava', { ...BHVO2, loi: 5 }).notes.join(' ')).toContain('altered');
+	expect(classify('chemistry', 'lava', { ...BHVO2, loi: 5 }).name, 'water taken out first').toBe('Basalt');
+});
+
+test('sorts granites by their aluminium', () => {
+	// By hand for GSP-2: 14.9/101.961 = 0.1461; 2.1/56.077 + 2.78/61.979 + 5.38/94.196 = 0.0374 + 0.0449 + 0.0571 = 0.1394; so 1.05
+	const silverPlume = classify('chemistry', 'granite', GSP2);
+	expect(silverPlume.name).toBe('Weakly peraluminous');
+	expect(silverPlume.facts[0]).toContain('is 1.05');
+	expect(classify('chemistry', 'granite', { al2o3: 15, cao: 5, na2o: 3.5, k2o: 2.5 }).name).toBe('Metaluminous');
+	expect(classify('chemistry', 'granite', { al2o3: 15, cao: 0.6, na2o: 2.5, k2o: 4.5 }).name).toBe('Strongly peraluminous');
+	expect(classify('chemistry', 'granite', { al2o3: 10, cao: 0.3, na2o: 5, k2o: 4.5 }).name).toBe('Peralkaline');
+});
+
+test('the TAS fields fit together, and each is where it is drawn', () => {
+	const tas = Conventions.CHARTS.find(chart => chart.id === 'tas');
+	const areaOf = shape => Math.abs(shape.reduce((sum, [x1, y1], i) => { const [x2, y2] = shape[(i + 1) % shape.length]; return sum + x1 * y2 - x2 * y1; }, 0)) / 2;
+	expect(tas.fields.reduce((sum, field) => sum + areaOf(field.shape), 0), 'no gaps or overlaps, but for the empty corner under foidite').toBeCloseTo(50 * 18 - 6 * 3, 6);
+});
+
+test('reads analyses pasted from a spreadsheet', () => {
+	const read = text => ({ ...Chemistry.readPasted(text) });
+	expect(read('Sample\tSiO2\tAl2O3\tFe2O3(T)\tLOI\tZr\nunits\t%\t%\t%\t%\tppm\nRG-01\t49.9\t13.5\t12.3\t<0.01\t172\nRG-02\t60\t15\t6\t1\t99')).toEqual({ sio2: 49.9, al2o3: 13.5, fe2o3: 12.3, loi: 0, zr: 172 });
+	expect(read('SiO2_pct,TiO2_pct,FeOT,Zr_ppm\n54.1,2.26,12.4,188')).toEqual({ sio2: 54.1, tio2: 2.26, feo: 12.4, zr: 188 });
+	expect(read('SiO\u2082 (wt%)\t54.1\nMgO\t3.59\nY (ppm)\t37')).toEqual({ sio2: 54.1, mgo: 3.59, y: 37 });
+	expect(read('nothing to see here')).toEqual({});
+});
+
 test('a rock right on a line goes to the field above it', () => {
 	expect(classify('plutonic', 'iugs', igneous(20, 40, 40, 0)).name).toBe('Monzogranite');
 	expect(classify('plutonic', 'iugs', igneous(19.9, 40.05, 40.05, 0)).name).toBe('Quartz monzonite');
@@ -138,12 +191,13 @@ test('a rock right on a line goes to the field above it', () => {
 });
 
 test('every point on every chart is in exactly one field, and in the one it is drawn in', () => {
-	for (const chart of Conventions.CHARTS) {
+	for (const chart of Conventions.CHARTS.filter(chart => chart.poles)) {
 		const [top, left, right] = chart.poles.map(pole => pole.id);
 		const areaOf = shape => Math.abs(shape.reduce((sum, [, a, b], i) => { const [, c, d] = shape[(i + 1) % shape.length]; return sum + a * d - c * b; }, 0)) / 2;
 		const shapes = chart.fields.map(field => Charts.corners(chart, field));
 		expect(shapes.reduce((sum, shape) => sum + areaOf(shape), 0), `${chart.id}: the fields fill the triangle`).toBeCloseTo(5000, 3);
 		shapes.forEach((shape, i) => {
+			if (chart.id === 'afm') return;  // its fields bend, so the middle of their corners can be outside them
 			const centre = [0, 1, 2].map(k => shape.reduce((sum, corner) => sum + corner[k], 0) / shape.length);
 			expect(Charts.find(chart, { [top]: centre[0], [left]: centre[1], [right]: centre[2] }), `${chart.id}: ${chart.fields[i].name}`).toBe(chart.fields[i]);
 		});
@@ -269,6 +323,25 @@ test('with an iPhone keyboard up, the bar follows what is on screen', async ({ p
 	// A box that ends up behind the bar is brought out from under it
 	await page.evaluate(() => { const box = document.getElementById('plutonic-olivine'); scrollBy(0, box.getBoundingClientRect().top - 130); window.keyboard(450, 120); });
 	await expect.poll(() => page.evaluate(() => document.getElementById('plutonic-olivine').getBoundingClientRect().top - document.getElementById('total').getBoundingClientRect().bottom)).toBeGreaterThan(0);
+});
+
+test('chemistry: paste, name, charts and total', async ({ page }) => {
+	await page.goto('./');
+	await page.click('label:has([value="chemistry"])');
+	await page.click('summary:has-text("Paste")');
+	await page.fill('#chemistry-paste', 'SiO2\tTiO2\tAl2O3\tFe2O3\tMgO\tCaO\tNa2O\tK2O\tP2O5\tZr\tY\n49.9\t2.73\t13.5\t12.3\t7.23\t11.4\t2.22\t0.52\t0.27\t172\t26');
+	await expect(page.locator('.paste-status')).toContainText('Filled in 11 amounts');
+	await expect(page.locator('#rock-name')).toHaveText('Basalt');
+	await expect(page.locator('#total-left')).toHaveText('Total 100.1');  // the ppm ones aren't in it
+	await expect(page.locator('.rock-chart h2')).toHaveText([/TAS/, /AFM/, /Jensen/]);
+	await expect(page.locator('.rock-point')).toHaveCount(3);
+	await expect(page.locator('#others')).toBeHidden();
+	await page.click('label:has([value="granite"])');
+	await expect(page.locator('#rock-name')).toHaveText('Metaluminous');
+	await expect(page.locator('#chemistry-zr')).toBeHidden();
+	await expect(page.getByRole('heading', { name: 'Trace elements' })).toBeHidden();
+	await page.reload();
+	await expect(page.locator('#rock-name')).toHaveText('Metaluminous');
 });
 
 test('a refresh keeps the rock, and Clear can be undone', async ({ page }) => {

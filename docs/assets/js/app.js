@@ -21,9 +21,10 @@
 		if (type.conventions.length > 1) {
 			const row = el('div', { className: 'choices' }, ...pills(`convention-${type.id}`, type.conventions.map(convention => [convention.id, convention.name]), type.conventions[0].id));
 			row.setAttribute('role', 'radiogroup');
-			row.setAttribute('aria-label', 'Convention');
-			part.append(el('section', {}, el('h2', { textContent: 'Convention' }), row));
+			row.setAttribute('aria-label', type.pick || 'Convention');
+			part.append(el('section', {}, el('h2', { textContent: type.pick || 'Convention' }), row));
 		}
+		if (type.paste) part.append(pasteBox(type));
 		// Every question and box any of its conventions asks for, once each
 		const made = new Set();
 		for (const question of [...type.conventions].sort((a, b) => b.questions.length - a.questions.length).flatMap(convention => convention.questions)) if (!made.has(question.id)) {
@@ -47,6 +48,20 @@
 		// Percentages first, then what the plagioclase is
 		if (type.id === 'plutonic') part.append(part.querySelector('.question'));
 		$('types').append(part);
+	}
+
+	// Fills in the boxes from a row copied out of a spreadsheet
+	function pasteBox(type) {
+		const id = `${type.id}-paste`, box = el('textarea', { id, rows: 3, autocomplete: 'off', spellcheck: false }), status = el('p', { className: 'paste-status' });
+		status.setAttribute('role', 'status');
+		box.addEventListener('input', () => {
+			if (!box.value.trim()) { status.textContent = ''; return; }
+			const found = Chemistry.readPasted(box.value), ids = Object.keys(found);
+			if (!ids.length) { status.textContent = 'Couldn\u2019t find any amounts. Copy the row of names (SiO2, Al2O3\u2026) along with the row of numbers.'; return; }
+			fillIn(type.id, Object.fromEntries(ids.map(id => [id, String(found[id])])));
+			status.textContent = `Filled in ${ids.length} ${ids.length === 1 ? 'amount' : 'amounts'}. Check them below.`;
+		});
+		return el('details', { className: 'more-minerals' }, el('summary', { textContent: 'Paste from a spreadsheet' }), el('label', { htmlFor: id }, 'The row of names and a row of numbers', el('span', { className: 'box-hint', textContent: 'with several samples, it takes the first' })), box, status);
 	}
 
 	function amountBox(type, box) {
@@ -78,27 +93,29 @@
 			input.closest('.amount-box').hidden = !boxes.some(box => input.id === `${type.id}-${box.id}`);
 			input.classList.toggle('bad', Number.isNaN(read(input.value)));
 		}
+		for (const grid of document.querySelectorAll(`#type-${type.id} .amount-boxes`)) grid.parentElement.hidden = !grid.querySelector('.amount-box:not([hidden])');  // no heading with nothing under it
 		const amountsFor = asked => Object.fromEntries(asked.inputs.flatMap(group => group.boxes).map(box => [box.id, read((typed[type.id] || {})[box.id])]));
 		const amounts = amountsFor(convention), values = Object.values(amounts), total = values.reduce((sum, value) => sum + (value || 0), 0);
 		const asked = type.conventions.flatMap(other => other.questions), answers = Object.fromEntries(asked.map(question => [question.id, picked(question.id)]));
 		for (const { id } of asked) $(`question-${id}`).hidden = !convention.questions.some(question => question.id === id);
-		showTotal(type, boxes.filter(box => amounts[box.id] > 0).map(box => ({ ...box, amount: amounts[box.id] })), total);
+		const counted = boxes.filter(box => amounts[box.id] > 0 && !box.apart).map(box => ({ ...box, amount: amounts[box.id] }));
+		showTotal(type, counted, counted.reduce((sum, box) => sum + box.amount, 0), convention.assay);
 
 		const wrong = values.some(Number.isNaN), result = wrong ? { problem: 'Type numbers only, like 30 or 12.5.' } : Conventions.classify(convention, amounts, answers);
 		const { name, problem, facts = [], notes = [], plots = [] } = result;
-		answer = name ? { name, source: convention.source, boxes: boxes.filter(box => amounts[box.id] !== null).map(box => `${box.name.charAt(0).toLowerCase()}${box.name.slice(1)} ${amounts[box.id]}`) } : null;
+		answer = name ? { name, source: convention.source, boxes: boxes.filter(box => amounts[box.id] !== null).map(box => `${box.asWritten ? box.name : box.name.charAt(0).toLowerCase() + box.name.slice(1)} ${amounts[box.id]}`) } : null;
 
 		$('rock-name').textContent = name || (problem ? 'Not yet' : 'Your rock');
 		$('rock-name').classList.toggle('muted', !name);
-		$('rock-note').textContent = problem || (name ? convention.source : 'Type in what it\u2019s made of. Percentages or point counts both work.');
-		const scaled = name && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
+		$('rock-note').textContent = problem || (name ? convention.source : convention.assay ? 'Type in its analysis, or paste it from a spreadsheet.' : 'Type in what it\u2019s made of. Percentages or point counts both work.');
+		const scaled = name && !convention.assay && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
 		$('rock-description').replaceChildren(...(name ? describe(name) : []));
 		$('facts').replaceChildren(...[...facts, ...notes, ...scaled].map(text => el('li', { textContent: text })));
 		$('copy').disabled = !name;
 		$('clear').disabled = !Object.values(typed[type.id] || {}).some(Boolean);
 
 		// The same rock in its type's other conventions
-		const others = name ? type.conventions.filter(other => other !== convention).map(other => [other, Conventions.classify(other, amountsFor(other), answers).name]).filter(([, name]) => name) : [];
+		const others = name && !type.unrelated ? type.conventions.filter(other => other !== convention).map(other => [other, Conventions.classify(other, amountsFor(other), answers).name]).filter(([, name]) => name) : [];
 		$('others').hidden = !others.length;
 		$('others').textContent = others.map(([other, name]) => `${other.name}: ${name}`).join('. ');
 
@@ -107,6 +124,7 @@
 		const names = found.filter(({ share }) => share >= 1).slice(0, 6), rest = 100 - names.reduce((sum, { share }) => sum + share, 0);
 		if (names.length && rest >= 1) names.push({ name: 'Something else', share: rest });
 		$('nearby').hidden = !names.length;
+		$('margin-note').textContent = convention.assay ? 'If each number could be off by this % of itself:' : 'If each amount could be off by:';
 		$('nearby-list').replaceChildren(...names.map(({ name, share }) => el('div', { className: 'bar-row' }, el('div', {},
 			el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: `${Math.round(share)}%` })),
 			el('div', { className: 'meter' }, Object.assign(el('span', {}), { style: `width: ${share}%` }))))));
@@ -116,10 +134,11 @@
 
 	// ── The bar at the top: what's been put in, and what's left ──
 	const tidy = value => String(Math.round(value * 10) / 10);
-	function showTotal(type, parts, total) {
+	function showTotal(type, parts, total, assay) {
 		const left = 100 - total, room = Math.max(100, total);
-		$('total-left').textContent = Math.abs(left) < 0.05 ? 'All 100% in' : left > 0 ? `${tidy(left)}% left` : total > 150 ? `${tidy(total)} counted` : `${tidy(-left)}% over`;  // well past 100, they're point counts
-		$('total-left').classList.toggle('over', left <= -0.05 && total <= 150);
+		const isFull = assay && Math.abs(left) <= 2;  // an analysis rarely adds up to exactly 100
+		$('total-left').textContent = isFull ? `Total ${tidy(total)}` : Math.abs(left) < 0.05 ? 'All 100% in' : left > 0 ? `${tidy(left)}% left` : total > 150 ? `${tidy(total)} counted` : `${tidy(-left)}% over`;  // well past 100, they're point counts
+		$('total-left').classList.toggle('over', !isFull && left <= -0.05 && total <= 150);
 		$('total-meter').setAttribute('aria-label', `${tidy(total)} of 100 filled in`);
 		$('total-meter').replaceChildren(...parts.map(({ name, short, amount }) => {
 			const share = 100 * amount / room, part = el('span', { title: `${name} ${tidy(amount)}`, textContent: share >= 3.2 * short.length ? short : '' });  // the letters only where they fit
@@ -148,18 +167,19 @@
 	};
 
 	function drawChart({ chart, point, field: current }) {
+		const { axes } = chart, FLOOR = 300, SIDES = [44, 12];  // a square chart: how tall it is, and the room beside it
 		const halves = chart.partner ? (chart.upsideDown ? [chart.partner, chart] : [chart, chart.partner]) : [chart];
 		const SIDE = halves.length > 1 ? 300 : 340, HEIGHT = SIDE * Math.sqrt(3) / 2;  // the diamond is narrower, to leave room for its side labels
-		const place = ([top, left, right], upsideDown) => [(WIDTH - SIDE) / 2 + SIDE * (right + top / 2) / 100, MARGIN + HEIGHT + (upsideDown ? 1 : -1) * HEIGHT * top / 100];
+		const place = axes ? ([across, up]) => [SIDES[0] + (WIDTH - SIDES[0] - SIDES[1]) * (across - axes[0].from) / (axes[0].to - axes[0].from), MARGIN + FLOOR * (1 - (up - axes[1].from) / (axes[1].to - axes[1].from))] : ([top, left, right], upsideDown) => [(WIDTH - SIDE) / 2 + SIDE * (right + top / 2) / 100, MARGIN + HEIGHT + (upsideDown ? 1 : -1) * HEIGHT * top / 100];
 		const spot = el('p', { className: 'field-name' }), key = el('ol', { className: 'field-key' }), codes = new Map();
-		const picture = drawn('svg', { viewBox: `0 0 ${WIDTH} ${MARGIN * 2 + HEIGHT * halves.length}`, role: 'img', 'aria-label': `${chart.title} chart${current ? `, with this rock in ${current.name}` : ''}` });
+		const picture = drawn('svg', { viewBox: `0 0 ${WIDTH} ${axes ? MARGIN * 2 + FLOOR + 16 : MARGIN * 2 + HEIGHT * halves.length}`, role: 'img', 'aria-label': `${chart.title} chart${current ? `, with this rock in ${current.name}` : ''}` });
 		const about = el('div', { className: 'field-description' });
 		const say = (field, tapped) => {
 			spot.textContent = field ? field.name : 'Tap a field to see its name.';
 			about.replaceChildren(...(field && tapped ? describe(field.name) : []));  // the rock's own is already with its name, above
 		};
 		for (const half of halves) half.fields.forEach((field, i) => {
-			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = middle(shape);
+			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = field.label ? place(field.label, half.upsideDown) : middle(shape);
 			const made = drawn('path', { d: `M${shape.map(corner => corner.map(value => value.toFixed(1)).join(' ')).join('L')}Z`, class: field === current ? 'field current-field' : 'field' }, drawn('title', {}, field.name));
 			made.addEventListener('click', () => {
 				const again = made.classList.contains('picked-field');
@@ -170,15 +190,27 @@
 			picture.append(made, drawn('text', { x: x.toFixed(1), y: (y + 3.5).toFixed(1), class: field === current ? 'field-code current-code' : 'field-code' }, code));
 			codes.set(code, field.name);
 		});
-		const [top, left, right] = halves[0].poles, baseline = MARGIN + HEIGHT;
-		picture.append(drawn('text', { x: WIDTH / 2, y: MARGIN - 9, class: 'pole' }, top.name));
-		if (halves.length > 1) picture.append(drawn('text', { x: WIDTH / 2, y: baseline + HEIGHT + 17, class: 'pole' }, halves[1].poles[0].name));
-		// Beside the diamond's corners there's no room for whole words, so those two sit above them, clear of its edges
-		const cornerY = halves.length > 1 ? baseline - 50 : baseline + 17;
-		picture.append(drawn('text', { x: halves.length > 1 ? 0 : 6, y: cornerY, class: 'pole pole-left' }, ...poleLines(left.name, halves.length > 1, 0)));
-		picture.append(drawn('text', { x: halves.length > 1 ? WIDTH : WIDTH - 6, y: cornerY, class: 'pole pole-right' }, ...poleLines(right.name, halves.length > 1, WIDTH)));
+		if (axes) drawAxes(); else drawPoles();
+		function drawAxes() {
+			for (const [i, { from, to, step, first, name }] of axes.entries()) {
+				for (let value = first; value <= to + 1e-9; value += step) {
+					const [x, y] = place(i ? [axes[0].from, value] : [value, axes[1].from]);
+					picture.append(drawn('text', { x: (i ? x - 6 : x).toFixed(1), y: (i ? y + 4 : y + 15).toFixed(1), class: i ? 'tick tick-up' : 'tick' }, String(value)));
+				}
+				picture.append(drawn('text', i ? { x: 0, y: MARGIN - 9, class: 'pole pole-left' } : { x: WIDTH - SIDES[1], y: MARGIN + FLOOR + 34, class: 'pole pole-right' }, name));
+			}
+		}
+		function drawPoles() {
+			const [top, left, right] = halves[0].poles, baseline = MARGIN + HEIGHT;
+			picture.append(drawn('text', { x: WIDTH / 2, y: MARGIN - 9, class: 'pole' }, top.name));
+			if (halves.length > 1) picture.append(drawn('text', { x: WIDTH / 2, y: baseline + HEIGHT + 17, class: 'pole' }, halves[1].poles[0].name));
+			// Beside the diamond's corners there's no room for whole words, so those two sit above them, clear of its edges
+			const cornerY = halves.length > 1 ? baseline - 50 : baseline + 17;
+			picture.append(drawn('text', { x: halves.length > 1 ? 0 : 6, y: cornerY, class: 'pole pole-left' }, ...poleLines(left.name, halves.length > 1, 0)));
+			picture.append(drawn('text', { x: halves.length > 1 ? WIDTH : WIDTH - 6, y: cornerY, class: 'pole pole-right' }, ...poleLines(right.name, halves.length > 1, WIDTH)));
+		}
 		if (point) {
-			const [x, y] = place(chart.poles.map(pole => point[pole.id]), chart.upsideDown);
+			const [x, y] = place((chart.poles || axes).map(pole => point[pole.id]), chart.upsideDown);
 			picture.append(drawn('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 7, class: 'rock-point' }));
 		}
 		for (const [code, name] of codes) key.append(el('li', {}, el('b', { textContent: code }), ` ${name}`));

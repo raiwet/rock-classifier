@@ -101,7 +101,7 @@ test('names metamorphic rocks, the BGS way', () => {
 });
 
 test('minerals in a different order still count as the same rock', () => {
-	const found = Conventions.nearby(conventionOf('metamorphic', 'iugs'), { quartz: 40, biotite: 35, muscovite: 25 }, { foliation: 'schist' }, 5);
+	const found = Conventions.nearby(conventionOf('metamorphic', 'iugs'), { quartz: 40, biotite: 35, muscovite: 25 }, { foliation: 'schist' }, 5).names;
 	expect(found).toEqual([{ name: 'Muscovite-biotite-quartz schist', share: 100 }]);
 });
 
@@ -216,7 +216,7 @@ test('point counts and percentages give the same name', () => {
 
 test('what it could be: sure in the middle of a field, unsure near a line, and always the same', () => {
 	const convention = conventionOf('plutonic');
-	const near = (amounts, margin) => Conventions.nearby(convention, amounts, {}, margin);
+	const near = (amounts, margin) => Conventions.nearby(convention, amounts, {}, margin).names;
 	expect(near(igneous(40, 30, 30, 0), 2).map(found => found.name)).toEqual(['Monzogranite']);
 	const unsure = near(igneous(30, 25, 45, 0), 5);
 	expect(unsure.map(found => found.name).slice(0, 2).sort()).toEqual(['Granodiorite', 'Monzogranite']);
@@ -349,6 +349,43 @@ test('chemistry: paste, name, charts and total', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Trace elements' })).toBeHidden();
 	await page.reload();
 	await expect(page.locator('#rock-name')).toHaveText('Metaluminous');
+});
+
+test('the shading covers what it could be, and nothing it couldn\u2019t', () => {
+	const convention = conventionOf('plutonic', 'iugs');
+	for (const margin of [2, 5, 10]) for (const amounts of [igneous(30, 25, 45, 0), igneous(19, 40, 41, 0), igneous(15, 20, 25, 0, { dark: 40 })]) {
+		const { names, spots } = Conventions.nearby(convention, amounts, {}, margin);
+		const [[chart, landed]] = spots;
+		expect(new Set(landed.map(([top, left, right]) => Charts.find(chart, { quartz: top, alkali: left, plagioclase: right }).name))).toEqual(new Set(names.map(({ name }) => name)));
+	}
+	// By hand: with 40% dark minerals, 60 is left, so quartz 15 +5 and feldspar 45 -10 is 20 of 55, or 36%, and 10 of 65 is 15%
+	const quartz = Conventions.nearby(convention, igneous(15, 20, 25, 0, { dark: 40 }), {}, 5).spots.values().next().value.map(([top]) => top);
+	expect(Math.max(...quartz)).toBeGreaterThan(34); expect(Math.max(...quartz)).toBeLessThanOrEqual(36.4);
+	expect(Math.min(...quartz)).toBeLessThan(17); expect(Math.min(...quartz)).toBeGreaterThanOrEqual(15.3);
+	expect(Charts.outline([[0, 0], [4, 0], [4, 4], [0, 4], [2, 2], [1, 3]]).length).toBe(4);
+});
+
+test('the shading grows with the margin, stays under the words, and waits for the last amounts', async ({ page }) => {
+	await page.goto('./');
+	await page.locator('#plutonic-dark').fill('10');
+	await page.locator('#plutonic-quartz').fill('30');
+	await page.locator('#plutonic-alkali').fill('30');
+	await expect(page.locator('.rock-reach')).toHaveCount(0);
+	await page.locator('#plutonic-plagioclase').fill('30');
+	const width = async margin => { await page.click(`label:has([name="margin"][value="${margin}"])`); return page.locator('.rock-reach').evaluate(e => e.getBBox().width); };
+	const widths = [await width(2), await width(5), await width(10)];
+	expect(widths[1]).toBeGreaterThan(widths[0] * 2);
+	expect(widths[2]).toBeGreaterThan(widths[1] * 1.7);
+	await expect(page.locator('.reach-note')).toContainText('off by up to 10.');
+	expect(await page.locator('.rock-chart svg').first().evaluate(svg => { const all = [...svg.children], reach = all.findIndex(e => e.tagName === 'g'); return all.every((e, i) => e.tagName !== 'text' || i > reach); })).toBe(true);
+	// The dot is close to the middle of Monzogranite, so its label has moved out of the way
+	const gap = await page.locator('.rock-chart svg').first().evaluate(svg => { const dot = svg.querySelector('.rock-point'), label = svg.querySelector('.current-code'); return Math.hypot(dot.getAttribute('cx') - label.getAttribute('x'), dot.getAttribute('cy') - label.getAttribute('y')); });
+	expect(gap).toBeGreaterThan(13);
+	// A tap goes through it to the field below
+	await page.locator('.rock-reach').scrollIntoViewIfNeeded();
+	const dot = await page.locator('.rock-reach').boundingBox();
+	await page.mouse.click(dot.x + dot.width / 2 + 22, dot.y + dot.height / 2 + 14);
+	await expect(page.locator('.picked-field')).toHaveCount(1);
 });
 
 test('says when it is unfinished, and what the margin changes', async ({ page }) => {

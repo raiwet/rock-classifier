@@ -125,7 +125,7 @@
 		$('others').textContent = others.map(([other, name]) => `${other.name}: ${name}`).join('. ');
 
 		// How sure is it?
-		const margin = Number(picked('margin')), found = name && !unfinished && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin) : [];
+		const margin = Number(picked('margin')), { names: found, spots } = name && !unfinished && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin) : { names: [], spots: new Map() };
 		const names = found.filter(({ share }) => share >= 1).slice(0, 6), rest = 100 - names.reduce((sum, { share }) => sum + share, 0);
 		if (names.length && rest >= 1) names.push({ name: 'Something else', share: rest });
 		$('nearby').hidden = !names.length && !unfinished;
@@ -136,7 +136,7 @@
 			el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: `${Math.round(share)}%` })),
 			el('div', { className: 'meter' }, Object.assign(el('span', {}), { style: `width: ${share}%` }))))));
 
-		$('charts').replaceChildren(...(plots.length ? plots : convention.charts.map(chart => ({ chart }))).map(drawChart));
+		$('charts').replaceChildren(...(plots.length ? plots : convention.charts.map(chart => ({ chart }))).map(plot => drawChart(plot, spots.get(plot.chart), `${margin}${convention.assay ? '%' : ''}`)));
 	}
 
 	// ── The bar at the top: what's been put in, and what's left ──
@@ -165,26 +165,37 @@
 
 	// ── Charts ───────────────────────────────────
 	const WIDTH = 400, MARGIN = 24;
+	const areaOf = shape => Math.abs(shape.reduce((sum, [x1, y1], i) => { const [x2, y2] = shape[(i + 1) % shape.length]; return sum + x1 * y2 - x2 * y1; }, 0)) / 2;
 	const middle = shape => {  // the middle of a field, by area
 		let area = 0, x = 0, y = 0;
 		shape.forEach(([x1, y1], i) => { const [x2, y2] = shape[(i + 1) % shape.length], cross = x1 * y2 - x2 * y1; area += cross; x += (x1 + x2) * cross; y += (y1 + y2) * cross; });
 		return [x / (3 * area), y / (3 * area)];
 	};
 
-	function drawChart({ chart, point, field: current }) {
+	// spots is everywhere it could be, if each amount is off by the margin
+	function drawChart({ chart, point, field: current }, spots, margin) {
 		const { axes } = chart, FLOOR = 300, SIDES = [44, 12];  // a square chart: how tall it is, and the room beside it
 		const halves = chart.partner ? (chart.upsideDown ? [chart.partner, chart] : [chart, chart.partner]) : [chart];
 		const SIDE = halves.length > 1 ? 300 : 340, HEIGHT = SIDE * Math.sqrt(3) / 2;  // the diamond is narrower, to leave room for its side labels
 		const place = axes ? ([across, up]) => [SIDES[0] + (WIDTH - SIDES[0] - SIDES[1]) * (across - axes[0].from) / (axes[0].to - axes[0].from), MARGIN + FLOOR * (1 - (up - axes[1].from) / (axes[1].to - axes[1].from))] : ([top, left, right], upsideDown) => [(WIDTH - SIDE) / 2 + SIDE * (right + top / 2) / 100, MARGIN + HEIGHT + (upsideDown ? 1 : -1) * HEIGHT * top / 100];
-		const spot = el('p', { className: 'field-name' }), key = el('ol', { className: 'field-key' }), codes = new Map();
+		const spot = el('p', { className: 'field-name' }), key = el('ol', { className: 'field-key' }), codes = new Map(), labels = [];
 		const picture = drawn('svg', { viewBox: `0 0 ${WIDTH} ${axes ? MARGIN * 2 + FLOOR + 16 : MARGIN * 2 + HEIGHT * halves.length}`, role: 'img', 'aria-label': `${chart.title} chart${current ? `, with this rock in ${current.name}` : ''}` });
 		const about = el('div', { className: 'field-description' });
 		const say = (field, tapped) => {
 			spot.textContent = field ? field.name : 'Tap a field to see its name.';
 			about.replaceChildren(...(field && tapped ? describe(field.name) : []));  // the rock's own is already with its name, above
 		};
+		const dot = point && place((chart.poles || axes).map(pole => point[pole.id]), chart.upsideDown);
+		// Where a field's label goes: moved over, if the dot would cover it and there's room in the field
+		const clearOfDot = (label, shape) => {
+			const isClear = ([x, y]) => !dot || Math.hypot(x - dot[0], y - dot[1]) >= 17;
+			const isRoomy = ([x, y]) => [[-8, -5], [8, -5], [8, 5], [-8, 5]].every(([across, down]) => Charts.within(shape, [x + across, y + down]));
+			if (isClear(label)) return label;
+			const others = [18, 24, 30].flatMap(far => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([across, down]) => [label[0] + across * far, label[1] + down * far]));
+			return others.find(other => isClear(other) && isRoomy(other)) || label;
+		};
 		for (const half of halves) half.fields.forEach((field, i) => {
-			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = field.label ? place(field.label, half.upsideDown) : middle(shape);
+			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = clearOfDot(field.label ? place(field.label, half.upsideDown) : middle(shape), shape);
 			const made = drawn('path', { d: `M${shape.map(corner => corner.map(value => value.toFixed(1)).join(' ')).join('L')}Z`, class: field === current ? 'field current-field' : 'field' }, drawn('title', {}, field.name));
 			made.addEventListener('click', () => {
 				const again = made.classList.contains('picked-field');
@@ -192,10 +203,22 @@
 				made.classList.toggle('picked-field', !again);
 				say(again ? current : field, !again);
 			});
-			picture.append(made, drawn('text', { x: x.toFixed(1), y: (y + 3.5).toFixed(1), class: field === current ? 'field-code current-code' : 'field-code' }, code));
+			picture.append(made);
+			labels.push(drawn('text', { x: x.toFixed(1), y: (y + 3.5).toFixed(1), class: field === current ? 'field-code current-code' : 'field-code' }, code));
 			codes.set(code, field.name);
 		});
+		if (spots) drawReach();
+		picture.append(...labels);  // over the shading, so it never covers one
 		if (axes) drawAxes(); else drawPoles();
+		function drawReach() {
+			const id = `chart-edge-${chart.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+			const edge = axes ? [[0, 0], [1, 0], [1, 1], [0, 1]].map(corner => place(corner.map((end, i) => end ? axes[i].to : axes[i].from))) : [[100, 0, 0], [0, 100, 0], [0, 0, 100]].map(corner => place(corner, chart.upsideDown));
+			const reach = Charts.outline(spots.map(spot => place(spot, chart.upsideDown))), length = Math.max(...reach.map(([x, y]) => Math.hypot(x - reach[0][0], y - reach[0][1])));
+			const isThin = areaOf(reach) < 4 * length;
+			const path = corners => `M${corners.map(corner => corner.map(value => value.toFixed(1)).join(' ')).join('L')}Z`;
+			picture.append(drawn('clipPath', { id }, drawn('path', { d: path(edge) })),
+				drawn('g', { 'clip-path': `url(#${id})` }, drawn('path', { d: path(reach), class: isThin ? 'rock-reach thin-reach' : 'rock-reach' })));
+		}
 		function drawAxes() {
 			for (const [i, { from, to, step, first, name }] of axes.entries()) {
 				for (let value = first; value <= to + 1e-9; value += step) {
@@ -215,12 +238,12 @@
 			picture.append(drawn('text', { x: halves.length > 1 ? WIDTH : WIDTH - 6, y: cornerY, class: 'pole pole-right' }, ...poleLines(right.name, halves.length > 1, WIDTH)));
 		}
 		if (point) {
-			const [x, y] = place((chart.poles || axes).map(pole => point[pole.id]), chart.upsideDown);
+			const [x, y] = dot;
 			picture.append(drawn('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 7, class: 'rock-point' }));
 		}
 		for (const [code, name] of codes) key.append(el('li', {}, el('b', { textContent: code }), ` ${name}`));
 		say(current);
-		return el('section', { className: 'rock-chart' }, el('h2', { textContent: chart.title }), picture, spot, about, el('details', {}, el('summary', { textContent: 'All the fields' }), key));
+		return el('section', { className: 'rock-chart' }, el('h2', { textContent: chart.title }), picture, ...(spots ? [el('p', { className: 'reach-note muted', textContent: `Shaded: where it could be, if off by up to ${margin}.` })] : []), spot, about, el('details', {}, el('summary', { textContent: 'All the fields' }), key));
 	}
 	function poleLines(name, stacked, x) {
 		if (!stacked || !name.includes(' ')) return [name];

@@ -65,5 +65,16 @@ const Charts = (function () {
 		return shape;
 	}
 
-	return { shares, find, corners };
+	// The outline around a set of points on the page: the shape a rubber band round them would take
+	function outline(points) {
+		const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+		const turn = ([x1, y1], [x2, y2], [x3, y3]) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+		const half = list => list.reduce((made, point) => {
+			while (made.length > 1 && turn(made[made.length - 2], made[made.length - 1], point) <= 0) made.pop();
+			return [...made, point];
+		}, []).slice(0, -1);
+		return sorted.length < 3 ? sorted : [...half(sorted), ...half(sorted.reverse())];
+	}
+
+	return { shares, find, corners, partsOf, within, outline };
 })();

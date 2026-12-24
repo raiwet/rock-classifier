@@ -379,28 +379,36 @@ const Conventions = (function () {
 	// Names a rock. amounts are numbers, or null for a box left empty.
 	const classify = (convention, amounts, answers = {}) => convention.classify(convention.prepare ? convention.prepare(amounts) : amounts, answers);
 
-	// The names it could have if every amount typed in were off by up to `margin` points, and
-	// how often each came up. For a chemical analysis it's off by up to that % of each number. The random numbers start the same every time, so the same rock
-	// always gets the same answer.
+	// What it could be if every amount typed in were off by up to `margin` points (or, for a
+	// chemical analysis, by up to that % of each number). Gives back
+	//   names   what it could be called, and how often each came up
+	//   spots   for each chart, everywhere on it the rock landed
+	// The random numbers start the same every time, so the same rock always gets the same answer.
 	const TRIES = 2000;
 	function nearby(convention, typed, answers, margin) {
-		const amounts = convention.prepare ? convention.prepare(typed) : typed, scale = Math.max(1, sum(Object.values(amounts).filter(Number.isFinite)) / 100), counts = new Map();
+		const amounts = convention.prepare ? convention.prepare(typed) : typed, scale = Math.max(1, sum(Object.values(amounts).filter(Number.isFinite)) / 100), counts = new Map(), spots = new Map();
 		let seed = 1, named = 0;
 		const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647; };
 		for (let i = 0; i < TRIES; i++) {
 			const moved = Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, value > 0 && value !== true ? Math.max(0, value + (2 * random() - 1) * margin * (convention.assay ? value / 100 : scale)) : value]));
-			const { name, same = name } = convention.classify(moved, answers);
+			const { name, same = name, plots = [] } = convention.classify(moved, answers);
 			if (!name) continue;
+			for (const { chart, point } of plots) {
+				if (!point) continue;
+				if (!spots.has(chart)) spots.set(chart, []);
+				spots.get(chart).push(Charts.partsOf(chart).map(id => point[id]));
+			}
 			named++;
 			if (!counts.has(same)) counts.set(same, new Map());
 			counts.get(same).set(name, (counts.get(same).get(name) || 0) + 1);
 		}
 		// Names that count as one go by the rock's own name if that's among them, or else the commonest
 		const own = classify(convention, typed, answers).name;
-		return [...counts.values()].map(names => {
+		const names = [...counts.values()].map(names => {
 			const [commonest] = [...names].sort((a, b) => b[1] - a[1])[0];
 			return { name: names.has(own) ? own : commonest, share: 100 * sum([...names.values()]) / named };
 		}).sort((a, b) => b.share - a.share);
+		return { names, spots };
 	}
 
 	return { ROCK_TYPES, CHARTS, classify, nearby };

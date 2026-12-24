@@ -61,6 +61,10 @@
 .pole-left { text-anchor: start; }
 .pole-right { text-anchor: end; }
 .rock-point { fill: var(--text); stroke: var(--bg); stroke-width: 3; pointer-events: none; }
+/* Where it could be: lighter than the rock's own field and darker than the rest, and see-through */
+.rock-reach { fill: color-mix(in srgb, var(--brand) 50%, var(--bg)); fill-opacity: 0.45; stroke: color-mix(in srgb, var(--brand) 50%, var(--bg)); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.rock-reach.thin-reach { stroke-width: 11; }  /* on the diagram's edge it's only a line, and half of this is cut off */
+.tool .reach-note { margin: 0.6rem 0 0; font-size: 0.9rem; text-align: center; }
 .tool .field-name { min-height: 1.6rem; margin: 0.6rem 0 0; font-weight: 600; text-align: center; }
 .field-description { max-width: 34rem; margin: 0.3rem auto 0; }
 .field-description p + p { margin-top: 0.5rem; }

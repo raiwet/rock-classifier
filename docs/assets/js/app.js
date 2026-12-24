@@ -24,20 +24,24 @@
 			row.setAttribute('aria-label', 'Convention');
 			part.append(el('section', {}, el('h2', { textContent: 'Convention' }), row));
 		}
-		// Every box any of its conventions asks for, once each
+		// Every question and box any of its conventions asks for, once each
 		const made = new Set();
-		for (const { inputs, questions } of [...type.conventions].sort((a, b) => b.inputs.flatMap(group => group.boxes).length - a.inputs.flatMap(group => group.boxes).length)) {
-			for (const question of questions) if (!made.has(question.id)) {
-				made.add(question.id);
-				const row = el('div', { className: 'choices' }, ...pills(question.id, question.options));
-				row.dataset.unpick = '';
-				row.setAttribute('role', 'radiogroup');
-				row.setAttribute('aria-label', question.title);
-				part.append(el('section', { className: 'question' }, el('h2', { textContent: question.title }), row));
-			}
+		for (const question of [...type.conventions].sort((a, b) => b.questions.length - a.questions.length).flatMap(convention => convention.questions)) if (!made.has(question.id)) {
+			made.add(question.id);
+			const row = el('div', { className: 'choices' }, ...pills(question.id, question.options));
+			row.dataset.unpick = '';
+			row.setAttribute('role', 'radiogroup');
+			row.setAttribute('aria-label', question.title);
+			part.append(el('section', { className: 'question', id: `question-${question.id}` }, el('h2', { textContent: question.title }), row));
+		}
+		for (const { inputs } of [...type.conventions].sort((a, b) => b.inputs.flatMap(group => group.boxes).length - a.inputs.flatMap(group => group.boxes).length)) {
 			for (const group of inputs) {
 				const boxes = group.boxes.filter(box => !made.has(box.id)).map(box => { made.add(box.id); return amountBox(type, box); });
-				if (boxes.length) part.append(el('section', {}, el('h2', { textContent: group.title }), el('div', { className: 'amount-boxes' }, ...boxes)));
+				if (!boxes.length) continue;
+				const grid = el('div', { className: 'amount-boxes' }, ...boxes);
+				part.append(group.folded
+					? el('details', { className: 'more-minerals', open: group.boxes.some(box => (typed[type.id] || {})[box.id]) }, el('summary', { textContent: group.title }), grid)
+					: el('section', {}, el('h2', { textContent: group.title }), grid));
 			}
 		}
 		// Percentages first, then what the plagioclase is
@@ -73,7 +77,9 @@
 		}
 		const amountsFor = asked => Object.fromEntries(asked.inputs.flatMap(group => group.boxes).map(box => [box.id, read((typed[type.id] || {})[box.id])]));
 		const amounts = amountsFor(convention), values = Object.values(amounts), total = values.reduce((sum, value) => sum + (value || 0), 0);
-		const answers = Object.fromEntries(convention.questions.map(question => [question.id, picked(question.id)]));
+		const asked = type.conventions.flatMap(other => other.questions), answers = Object.fromEntries(asked.map(question => [question.id, picked(question.id)]));
+		for (const { id } of asked) $(`question-${id}`).hidden = !convention.questions.some(question => question.id === id);
+		showTotal(type, boxes.filter(box => amounts[box.id] > 0).map(box => ({ ...box, amount: amounts[box.id] })), total);
 
 		const wrong = values.some(Number.isNaN), result = wrong ? { problem: 'Type numbers only, like 30 or 12.5.' } : Conventions.classify(convention, amounts, answers);
 		const { name, problem, facts = [], notes = [], plots = [] } = result;
@@ -93,13 +99,40 @@
 		$('others').textContent = others.map(([other, name]) => `${other.name}: ${name}`).join('. ');
 
 		// How sure is it?
-		const margin = Number(picked('margin')), names = name && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin).filter(found => found.share >= 1).slice(0, 6) : [];
+		const margin = Number(picked('margin')), found = name && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin) : [];
+		const names = found.filter(({ share }) => share >= 1).slice(0, 6), rest = 100 - names.reduce((sum, { share }) => sum + share, 0);
+		if (names.length && rest >= 1) names.push({ name: 'Something else', share: rest });
 		$('nearby').hidden = !names.length;
 		$('nearby-list').replaceChildren(...names.map(({ name, share }) => el('div', { className: 'bar-row' }, el('div', {},
 			el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: `${Math.round(share)}%` })),
 			el('div', { className: 'meter' }, Object.assign(el('span', {}), { style: `width: ${share}%` }))))));
 
 		$('charts').replaceChildren(...(plots.length ? plots : convention.charts.map(chart => ({ chart }))).map(drawChart));
+	}
+
+	// ── The bar at the top: what's been put in, and what's left ──
+	const tidy = value => String(Math.round(value * 10) / 10);
+	function showTotal(type, parts, total) {
+		const left = 100 - total, room = Math.max(100, total);
+		$('total-left').textContent = Math.abs(left) < 0.05 ? 'All 100% in' : left > 0 ? `${tidy(left)}% left` : total > 150 ? `${tidy(total)} counted` : `${tidy(-left)}% over`;  // well past 100, they're point counts
+		$('total-left').classList.toggle('over', left <= -0.05 && total <= 150);
+		$('total-meter').setAttribute('aria-label', `${tidy(total)} of 100 filled in`);
+		$('total-meter').replaceChildren(...parts.map(({ name, short, amount }) => {
+			const share = 100 * amount / room, part = el('span', { title: `${name} ${tidy(amount)}`, textContent: share >= 3.2 * short.length ? short : '' });  // the letters only where they fit
+			part.style.width = `${share}%`;
+			return part;
+		}));
+		$('total-list').hidden = !parts.length;
+		$('total-list').replaceChildren(...parts.map(({ id, name, short, amount }) => {
+			const made = el('button', { type: 'button' }, el('b', { textContent: short }), ` ${tidy(amount)}${total > 150 ? '' : '%'}`);
+			made.setAttribute('aria-label', `${name} ${tidy(amount)}: go to its box`);
+			made.addEventListener('click', () => {
+				const input = $(`${type.id}-${id}`), folded = input.closest('details');
+				if (folded) folded.open = true;
+				input.focus();
+			});
+			return made;
+		}));
 	}
 
 	// ── Charts ───────────────────────────────────
@@ -167,7 +200,10 @@
 	$('undo').addEventListener('click', () => { document.querySelector(`[name="view"][value="${cleared.type}"]`).checked = true; fillIn(cleared.type, cleared.amounts); });
 	function fillIn(type, amounts) {
 		typed[type] = amounts;
-		for (const input of document.querySelectorAll(`#type-${type} input[type="text"]`)) input.value = amounts[input.id.slice(type.length + 1)] || '';
+		for (const input of document.querySelectorAll(`#type-${type} input[type="text"]`)) {
+			input.value = amounts[input.id.slice(type.length + 1)] || '';
+			if (input.value && input.closest('details')) input.closest('details').open = true;
+		}
 		$('undo').hidden = true;
 		keep();
 		update();

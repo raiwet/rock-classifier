@@ -1,10 +1,12 @@
 // The rock types, their conventions, and what each one asks for.
 //
 // To add a convention: add it to its rock type in ROCK_TYPES, with
-//   inputs     the boxes to fill in, in groups
+//   inputs     the boxes to fill in, in groups (folded: tucked away until needed). A box's short
+//              name is for the bar at the top: the usual mineral abbreviation where there is one
 //   questions  anything that isn't a percentage, as pills
 //   classify   takes the amounts typed in and gives back { name, plots, facts, notes },
-//              or { problem } when it can't name the rock. Its limits belong in a chart
+//              or { problem } when it can't name the rock. Add `same` when names that differ only
+//              in word order should count as one in "What it could be". Its limits belong in a chart
 //              (see charts.js), so they're drawn as well as used.
 // Nothing here touches the page. Where the limits come from is in the README.
 const Conventions = (function () {
@@ -28,7 +30,7 @@ const Conventions = (function () {
 		...across(["6'", "7'", "8'", "9'", "10'"], 'foid', [0, 10], FELDSPAR),
 		...across(['11', '12', '13', '14'], 'foid', [10, 60], [[0, 10], [10, 50], [50, 90], [90, 100]]),
 	];
-	const QUARTZ = { id: 'quartz', name: 'Quartz' }, ALKALI = { id: 'alkali', name: 'Alkali feldspar' }, PLAGIOCLASE = { id: 'plagioclase', name: 'Plagioclase' }, FOID = { id: 'foid', name: 'Feldspathoids' };
+	const QUARTZ = { id: 'quartz', name: 'Quartz', short: 'Qz' }, ALKALI = { id: 'alkali', name: 'Alkali feldspar', short: 'Afs' }, PLAGIOCLASE = { id: 'plagioclase', name: 'Plagioclase', short: 'Pl' }, FOID = { id: 'foid', name: 'Feldspathoids', short: 'Foid' };
 	// Two triangles that share their bottom edge: quartz above, feldspathoids below (never both in one rock)
 	function doubleTriangle(names, foidRich) {
 		const named = fields => fields.map(field => ({ ...field, name: names[field.code] }));
@@ -57,7 +59,7 @@ const Conventions = (function () {
 	}, [{ code: '15a', limits: { foid: [60, 90], ratio: [0, 50] } }, { code: '15b', limits: { foid: [60, 90], ratio: [50, 100] } }, { code: '15c', limits: { foid: [90, 100] } }]);
 
 	// ── Ultramafic: over 90% dark minerals ───────
-	const OLIVINE = { id: 'olivine', name: 'Olivine' }, ORTHOPYROXENE = { id: 'orthopyroxene', name: 'Orthopyroxene' }, CLINOPYROXENE = { id: 'clinopyroxene', name: 'Clinopyroxene' }, PYROXENE = { id: 'pyroxene', name: 'Pyroxene' }, HORNBLENDE = { id: 'hornblende', name: 'Hornblende' };
+	const OLIVINE = { id: 'olivine', name: 'Olivine', short: 'Ol' }, ORTHOPYROXENE = { id: 'orthopyroxene', name: 'Orthopyroxene', short: 'Opx' }, CLINOPYROXENE = { id: 'clinopyroxene', name: 'Clinopyroxene', short: 'Cpx' }, PYROXENE = { id: 'pyroxene', name: 'Pyroxene', short: 'Px' }, HORNBLENDE = { id: 'hornblende', name: 'Hornblende', short: 'Hbl' };
 	const ULTRAMAFIC = { id: 'ultramafic', title: 'Ultramafic rocks', poles: [OLIVINE, ORTHOPYROXENE, CLINOPYROXENE], fields: [
 		{ name: 'Dunite', limits: { olivine: [90, 100] } },
 		{ name: 'Harzburgite', limits: { olivine: [40, 90], clinopyroxene: [0, 5] } },
@@ -255,13 +257,98 @@ const Conventions = (function () {
 		return { name, plots: [], facts, notes: name === 'Mudstone' ? ['This is a lime mudstone, not the clay-rich kind.'] : [] };
 	}
 
+	// ── Metamorphic rocks ────────────────────────
+	const METAMORPHIC_BOXES = [
+		{ title: 'Common minerals', boxes: [QUARTZ, ALKALI, PLAGIOCLASE, { id: 'muscovite', name: 'Muscovite', short: 'Ms', hint: 'and sericite' }, { id: 'biotite', name: 'Biotite', short: 'Bt' }, { id: 'chlorite', name: 'Chlorite', short: 'Chl' }, HORNBLENDE, { id: 'garnet', name: 'Garnet', short: 'Grt' }] },
+		{ title: 'Aluminium-rich minerals', folded: true, boxes: [{ id: 'andalusite', name: 'Andalusite', short: 'And' }, { id: 'kyanite', name: 'Kyanite', short: 'Ky' }, { id: 'sillimanite', name: 'Sillimanite', short: 'Sil' }, { id: 'staurolite', name: 'Staurolite', short: 'St' }, { id: 'cordierite', name: 'Cordierite', short: 'Crd' }] },
+		{ title: 'Carbonate and calc-silicates', folded: true, boxes: [{ id: 'carbonate', name: 'Carbonate', short: 'Cb', hint: 'calcite, dolomite' }, { id: 'calcsilicate', name: 'Calc-silicates', short: 'Ca-sil', hint: 'diopside, tremolite, wollastonite' }] },
+		{ title: 'Other minerals', folded: true, boxes: [{ id: 'epidote', name: 'Epidote', short: 'Ep' }, { id: 'actinolite', name: 'Actinolite', short: 'Act' }, { id: 'glaucophane', name: 'Glaucophane', short: 'Gln' }, { id: 'pyroxene', name: 'Pyroxene', short: 'Px', hint: 'not omphacite' }, { id: 'omphacite', name: 'Omphacite', short: 'Omp' }, OLIVINE, { id: 'serpentine', name: 'Serpentine', short: 'Srp' }, { id: 'talc', name: 'Talc', short: 'Tlc' }, { id: 'other', name: 'Other', short: 'Other', hint: 'oxides, graphite, titanite' }] },
+	];
+	const METAMORPHIC_MINERALS = METAMORPHIC_BOXES.flatMap(group => group.boxes);
+	const DARK_METAMORPHIC = ['biotite', 'chlorite', 'hornblende', 'garnet', 'epidote', 'actinolite', 'glaucophane', 'pyroxene', 'omphacite', 'olivine', 'serpentine', 'talc', 'other'];
+	const INDEX_MINERALS = ['garnet', 'andalusite', 'kyanite', 'sillimanite', 'staurolite', 'cordierite', 'glaucophane'];  // say how hot and deep it got, so they're named even under 5%
+	const FOLIATION = { id: 'foliation', title: 'Texture', options: [['slate', 'Slate'], ['phyllite', 'Phyllite'], ['schist', 'Schist'], ['gneiss', 'Gneiss'], ['granofels', 'Not foliated']] };
+	const PROTOLITH = { id: 'protolith', title: 'What it was before', options: [['sediment', 'Sediment'], ['igneous', 'Igneous rock']] };
+
+	// Every amount as a share of the whole rock, or null for an empty rock
+	function sharesOfRock(amounts) {
+		const total = sum(Object.values(amounts));
+		return total > 0 ? Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, 100 * (value || 0) / total])) : null;
+	}
+
+	// Its minerals in front of `root`, least first: those of 5% or more, and index minerals under
+	// that as "-bearing". `implied` are the ones the root already says.
+	function withMinerals(rock, root, implied = []) {
+		const listed = METAMORPHIC_MINERALS.filter(({ id }) => rock[id] > 0 && id !== 'other' && !implied.includes(id)).sort((a, b) => rock[a.id] - rock[b.id]);
+		const word = { calcsilicate: 'calc-silicate', alkali: 'alkali feldspar' };
+		const major = listed.filter(({ id }) => rock[id] >= 5 - 1e-9), minor = listed.filter(({ id }) => rock[id] < 5 - 1e-9 && INDEX_MINERALS.includes(id));
+		const join = minerals => minerals.map(({ id }) => word[id] || id).join('-');
+		const name = [minor.length ? `${join(minor)}-bearing` : '', join(major), root].filter(Boolean).join(' ');
+		return { name: name.charAt(0).toUpperCase() + name.slice(1), same: [root, ...major.map(({ id }) => id).sort(), '/', ...minor.map(({ id }) => id).sort()].join(' ') };
+	}
+	const isAmphibolite = rock => rock.hornblende + rock.plagioclase >= 75 - 1e-9 && rock.hornblende >= 30 - 1e-9 && rock.hornblende >= 0.5 * sum(DARK_METAMORPHIC.map(id => rock[id]));
+	const NO_TEXTURE = { problem: 'Pick its texture to name it.' };
+	const byTexture = (rock, foliation) => withMinerals(rock, foliation);
+	const FINE = { slate: 'Slate', phyllite: 'Phyllite' };
+
+	function classifyMetamorphic(amounts, { foliation }) {
+		const rock = sharesOfRock(amounts), notes = [], facts = [];
+		if (FINE[foliation] && !(rock && (rock.quartz > 80 || rock.carbonate > 50))) return { name: FINE[foliation], plots: [], facts: ['Named from its texture. Its grains are usually too fine to measure by eye.'], notes };
+		if (!rock) return {};
+		if (rock.other >= 5) notes.push(`\u201cOther\u201d is ${round(rock.other)}% of the rock and isn\u2019t in the name. Add what it is yourself.`);
+		let made = null;
+		if (rock.quartz > 80) made = withMinerals(rock, 'quartzite', ['quartz']);
+		else if (rock.serpentine > 80) made = withMinerals(rock, 'serpentinite', ['serpentine']);
+		else if (rock.carbonate > 50) {
+			made = rock.carbonate > 95 ? { name: 'Pure marble' } : withMinerals(rock, 'marble', ['carbonate']);
+			if (rock.carbonate <= 95) facts.push('An impure marble: 95% carbonate or less.');
+		} else if (rock.calcsilicate > 50) made = rock.carbonate < 5 ? { name: 'Calc-silicate rock' } : { name: 'Carbonate-silicate rock' };
+		else if (rock.garnet + rock.omphacite > 75 && rock.garnet >= 5 && rock.omphacite >= 5 && !(rock.plagioclase > 0)) made = withMinerals(rock, 'eclogite', ['garnet', 'omphacite']);
+		else if (isAmphibolite(rock)) made = withMinerals(rock, 'amphibolite', ['hornblende', 'plagioclase']);
+		if (made) {
+			if (foliation && !FINE[foliation]) facts.push(`From its minerals and texture alone: ${lower(byTexture(rock, foliation).name)}.`);
+			return { ...made, plots: [], facts, notes };
+		}
+		if (!foliation) return NO_TEXTURE;
+		return { ...byTexture(rock, foliation), plots: [], facts: ['Minerals run from least to most.'], notes };
+	}
+
+	// The BGS way: what it was before, then its amounts. "Mica" is everything that isn't quartz,
+	// feldspar, carbonate or a calc-silicate.
+	const across3 = (top, prefix) => [['Psammite', [0, 20]], ['Semipelite', [20, 40]], ['Pelite', [40, 100]]].map(([name, ratio]) => ({ name: prefix ? `${prefix} ${lower(name)}` : name, limits: { calcium: top, ratio } }));
+	const METASEDIMENT = { id: 'metasediment', title: 'Once a sediment', poles: [{ id: 'calcium', name: 'Carbonate and calc-silicates' }, { id: 'felsic', name: 'Quartz and feldspar' }, { id: 'mica', name: 'Mica and others' }], fields: [
+		...across3([0, 10]), ...across3([10, 50], 'Calcareous'), { name: 'Metacarbonate rock or calc-silicate rock', limits: { calcium: [50, 100] } },
+	] };
+	function classifyBgs(amounts, { foliation, protolith }) {
+		const rock = sharesOfRock(amounts);
+		if (!rock) return {};
+		const calcium = rock.carbonate + rock.calcsilicate, felsic = rock.quartz + rock.alkali + rock.plagioclase;
+		if (protolith === 'sediment') {
+			const made = plot(METASEDIMENT, { calcium, felsic, mica: 100 - calcium - felsic });
+			let name = made.field.name;
+			if (calcium >= 50) name = rock.carbonate > rock.calcsilicate ? 'Metacarbonate rock' : 'Calc-silicate rock';
+			else if (100 * rock.quartz / (100 - calcium) > 80) name = calcium >= 10 ? 'Calcareous quartzite' : 'Quartzite';
+			return { name, plots: [made], facts: [`Out of 100: ${rescaled(made)}.`], notes: name.toLowerCase().includes('quartzite') ? ['A psammite with over 80% quartz is a quartzite.'] : [] };
+		}
+		if (protolith === 'igneous') {
+			const dark = sum(DARK_METAMORPHIC.map(id => rock[id]));
+			return { name: dark >= 90 - 1e-9 ? 'Meta-ultramafic rock' : dark > 35 ? 'Metamafic rock' : 'Metafelsic rock', plots: [], facts: [`Dark minerals ${round(dark)}%.`], notes: ['If you know the rock it was, use that instead, like metagabbro.'] };
+		}
+		const notes = ['Pick what it was before, if you can tell, for a more exact name.'];
+		if (rock.garnet + rock.omphacite > 70 && rock.garnet >= 5 && rock.omphacite >= 5 && !(rock.plagioclase > 0)) return { name: 'Eclogite', plots: [], facts: [], notes };
+		if (isAmphibolite(rock)) return { name: 'Amphibolite', plots: [], facts: [], notes };
+		if (calcium > 50) return { name: 'Marble', plots: [], facts: [], notes };
+		if (!foliation) return { problem: 'Pick what it was before, or its texture.' };
+		return FINE[foliation] ? { name: FINE[foliation], plots: [], facts: [], notes } : { ...byTexture(rock, foliation), plots: [], facts: [], notes };
+	}
+
 	// ── What's on the page ───────────────────────
 	const LIGHT_BOXES = { title: 'Light minerals', boxes: [QUARTZ, ALKALI, PLAGIOCLASE, { ...FOID, hint: 'nepheline, leucite, sodalite' }] };
 	ALKALI.hint = 'K-feldspar and albite';
-	const PLUTONIC_BOXES = [LIGHT_BOXES, { title: 'Dark minerals', boxes: [OLIVINE, ORTHOPYROXENE, CLINOPYROXENE, { ...PYROXENE, hint: 'if you can\u2019t tell which' }, HORNBLENDE, { id: 'dark', name: 'Other', hint: 'biotite, garnet, oxides' }] }];
-	const VOLCANIC_BOXES = [LIGHT_BOXES, { title: 'Dark minerals', boxes: [OLIVINE, { id: 'dark', name: 'Other', hint: 'pyroxene, hornblende, biotite' }] }];
-	const SAND_BOXES = [QUARTZ, { id: 'chert', name: 'Chert' }, { id: 'feldspar', name: 'Feldspar', hint: 'and granite or gneiss bits' }, { id: 'fragments', name: 'Rock fragments', hint: 'fine-grained' }];
-	const LIME_BOXES = [{ id: 'small', name: 'Grains up to 2 mm' }, { id: 'large', name: 'Grains over 2 mm' }, { id: 'mud', name: 'Lime mud' }, { id: 'cement', name: 'Cement and pores' }];
+	const PLUTONIC_BOXES = [LIGHT_BOXES, { title: 'Dark minerals', boxes: [OLIVINE, ORTHOPYROXENE, CLINOPYROXENE, { ...PYROXENE, hint: 'if you can\u2019t tell which' }, HORNBLENDE, { id: 'dark', name: 'Other', short: 'Other', hint: 'biotite, garnet, oxides' }] }];
+	const VOLCANIC_BOXES = [LIGHT_BOXES, { title: 'Dark minerals', boxes: [OLIVINE, { id: 'dark', name: 'Other', short: 'Other', hint: 'pyroxene, hornblende, biotite' }] }];
+	const SAND_BOXES = [QUARTZ, { id: 'chert', name: 'Chert', short: 'Chert' }, { id: 'feldspar', name: 'Feldspar', short: 'Fsp', hint: 'and granite or gneiss bits' }, { id: 'fragments', name: 'Rock fragments', short: 'Frag', hint: 'fine-grained' }];
+	const LIME_BOXES = [{ id: 'small', name: 'Grains up to 2 mm', short: 'Small' }, { id: 'large', name: 'Grains over 2 mm', short: 'Large' }, { id: 'mud', name: 'Lime mud', short: 'Mud' }, { id: 'cement', name: 'Cement and pores', short: 'Cement' }];
 	const TEXTURE = { id: 'texture', title: 'What holds it together?', options: [['mud', 'Mud'], ['grains', 'Touching grains'], ['bound', 'It grew that way'], ['crystalline', 'Can\u2019t tell, recrystallized']] };
 
 	const ROCK_TYPES = [
@@ -269,14 +356,18 @@ const Conventions = (function () {
 		{ id: 'volcanic', name: 'Volcanic', conventions: [{ id: 'iugs', name: 'IUGS', source: 'IUGS (Le Maitre and others, 2002)', prepare: fillGap, charts: [VOLCANIC.above], inputs: VOLCANIC_BOXES, questions: [], classify: classifyVolcanic }] },
 		{ id: 'sandstone', name: 'Sandstone', conventions: [
 			{ id: 'folk', name: 'Folk', source: 'Folk (1980)', charts: [FOLK], inputs: [{ title: 'What it\u2019s made of', boxes: SAND_BOXES }], questions: [], classify: classifyFolk },
-			{ id: 'dott', name: 'Dott', source: 'Dott (1964), as revised by Pettijohn and others', charts: [ARENITE], inputs: [{ title: 'What it\u2019s made of', boxes: [...SAND_BOXES, { id: 'matrix', name: 'Matrix', hint: 'mud between the grains' }] }], questions: [], classify: classifyDott },
+			{ id: 'dott', name: 'Dott', source: 'Dott (1964), as revised by Pettijohn and others', charts: [ARENITE], inputs: [{ title: 'What it\u2019s made of', boxes: [...SAND_BOXES, { id: 'matrix', name: 'Matrix', short: 'Matrix', hint: 'mud between the grains' }] }], questions: [], classify: classifyDott },
 		] },
 		{ id: 'limestone', name: 'Limestone', conventions: [
 			{ id: 'embry-klovan', name: 'Embry and Klovan', source: 'Dunham (1962), as extended by Embry and Klovan (1971)', charts: [], inputs: [{ title: 'What it\u2019s made of', boxes: LIME_BOXES }], questions: [TEXTURE], classify: (amounts, answers) => classifyDunham(amounts, answers, true) },
 			{ id: 'dunham', name: 'Dunham', source: 'Dunham (1962)', charts: [], inputs: [{ title: 'What it\u2019s made of', boxes: LIME_BOXES }], questions: [TEXTURE], classify: (amounts, answers) => classifyDunham(amounts, answers, false) },
 		] },
+		{ id: 'metamorphic', name: 'Metamorphic', conventions: [
+			{ id: 'iugs', name: 'IUGS', source: 'IUGS (Fettes and Desmons, 2007)', charts: [], inputs: METAMORPHIC_BOXES, questions: [FOLIATION], classify: classifyMetamorphic },
+			{ id: 'bgs', name: 'BGS', source: 'British Geological Survey (Robertson, 1999)', charts: [METASEDIMENT], inputs: METAMORPHIC_BOXES, questions: [PROTOLITH, FOLIATION], classify: classifyBgs },
+		] },
 	];
-	const CHARTS = [PLUTONIC.above, PLUTONIC.below, VOLCANIC.above, VOLCANIC.below, ULTRAMAFIC, ULTRAMAFIC_HORNBLENDE, GABBRO_PYROXENE, GABBRO_OLIVINE, GABBRO_HORNBLENDE, FOLK, ARENITE, WACKE];
+	const CHARTS = [METASEDIMENT, PLUTONIC.above, PLUTONIC.below, VOLCANIC.above, VOLCANIC.below, ULTRAMAFIC, ULTRAMAFIC_HORNBLENDE, GABBRO_PYROXENE, GABBRO_OLIVINE, GABBRO_HORNBLENDE, FOLK, ARENITE, WACKE];
 
 	// Names a rock. amounts are numbers, or null for a box left empty.
 	const classify = (convention, amounts, answers = {}) => convention.classify(convention.prepare ? convention.prepare(amounts) : amounts, answers);
@@ -291,10 +382,18 @@ const Conventions = (function () {
 		const random = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647; };
 		for (let i = 0; i < TRIES; i++) {
 			const moved = Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, value > 0 && value !== true ? Math.max(0, value + (2 * random() - 1) * margin * scale) : value]));
-			const { name } = convention.classify(moved, answers);
-			if (name) { named++; counts.set(name, (counts.get(name) || 0) + 1); }
+			const { name, same = name } = convention.classify(moved, answers);
+			if (!name) continue;
+			named++;
+			if (!counts.has(same)) counts.set(same, new Map());
+			counts.get(same).set(name, (counts.get(same).get(name) || 0) + 1);
 		}
-		return [...counts].map(([name, count]) => ({ name, share: 100 * count / named })).sort((a, b) => b.share - a.share);
+		// Names that count as one go by the rock's own name if that's among them, or else the commonest
+		const own = classify(convention, typed, answers).name;
+		return [...counts.values()].map(names => {
+			const [commonest] = [...names].sort((a, b) => b[1] - a[1])[0];
+			return { name: names.has(own) ? own : commonest, share: 100 * sum([...names.values()]) / named };
+		}).sort((a, b) => b.share - a.share);
 	}
 
 	return { ROCK_TYPES, CHARTS, classify, nearby };

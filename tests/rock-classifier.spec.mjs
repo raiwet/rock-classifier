@@ -78,6 +78,41 @@ test('names limestones', () => {
 	expect(classify('limestone', 'dunham', { small: 50, mud: 50 }).problem).toContain('holds it together');
 });
 
+test('names metamorphic rocks, the IUGS way', () => {
+	for (const [foliation, amounts, name] of [
+		['schist', { quartz: 45, biotite: 30, muscovite: 15, garnet: 10 }, 'Garnet-muscovite-biotite-quartz schist'], ['schist', { quartz: 50, muscovite: 46, kyanite: 1, garnet: 3 }, 'Kyanite-garnet-bearing muscovite-quartz schist'],
+		['gneiss', { quartz: 30, alkali: 40, plagioclase: 20, biotite: 10 }, 'Biotite-plagioclase-quartz-alkali feldspar gneiss'], ['granofels', { plagioclase: 60, pyroxene: 40 }, 'Pyroxene-plagioclase granofels'],
+		['slate', {}, 'Slate'], ['phyllite', { quartz: 40, muscovite: 60 }, 'Phyllite'],
+		[undefined, { quartz: 90, muscovite: 10 }, 'Muscovite quartzite'], [undefined, { carbonate: 98, quartz: 2 }, 'Pure marble'], [undefined, { carbonate: 80, calcsilicate: 20 }, 'Calc-silicate marble'], [undefined, { calcsilicate: 97, carbonate: 3 }, 'Calc-silicate rock'], [undefined, { calcsilicate: 70, carbonate: 30 }, 'Carbonate-silicate rock'],
+		[undefined, { hornblende: 55, plagioclase: 45 }, 'Amphibolite'], ['schist', { hornblende: 50, plagioclase: 40, garnet: 10 }, 'Garnet amphibolite'], ['gneiss', { hornblende: 25, plagioclase: 75 }, 'Hornblende-plagioclase gneiss'],
+		[undefined, { garnet: 40, omphacite: 50, quartz: 10 }, 'Quartz eclogite'], ['granofels', { garnet: 40, omphacite: 50, plagioclase: 10 }, 'Plagioclase-garnet-omphacite granofels'], [undefined, { serpentine: 95, other: 5 }, 'Serpentinite'],
+	]) expect(classify('metamorphic', 'iugs', amounts, { foliation }).name, JSON.stringify(amounts)).toBe(name);
+	expect(classify('metamorphic', 'iugs', { quartz: 50, biotite: 50 }).problem).toContain('texture');
+});
+
+test('names metamorphic rocks, the BGS way', () => {
+	for (const [protolith, amounts, name] of [
+		['sediment', { quartz: 60, plagioclase: 30, biotite: 10 }, 'Psammite'], ['sediment', { quartz: 60, plagioclase: 10, muscovite: 30 }, 'Semipelite'], ['sediment', { quartz: 40, muscovite: 40, garnet: 20 }, 'Pelite'], ['sediment', { quartz: 90, muscovite: 10 }, 'Quartzite'],
+		['sediment', { quartz: 50, muscovite: 25, carbonate: 25 }, 'Calcareous semipelite'], ['sediment', { carbonate: 50, calcsilicate: 20, quartz: 30 }, 'Metacarbonate rock'], ['sediment', { carbonate: 20, calcsilicate: 50, quartz: 30 }, 'Calc-silicate rock'],
+		['igneous', { quartz: 30, alkali: 50, biotite: 20 }, 'Metafelsic rock'], ['igneous', { plagioclase: 45, hornblende: 55 }, 'Metamafic rock'], ['igneous', { serpentine: 95, carbonate: 5 }, 'Meta-ultramafic rock'],
+		[undefined, { plagioclase: 45, hornblende: 55 }, 'Amphibolite'], [undefined, { garnet: 40, omphacite: 33, quartz: 27 }, 'Eclogite'], [undefined, { carbonate: 60, quartz: 40 }, 'Marble'],
+	]) expect(classify('metamorphic', 'bgs', amounts, { protolith }).name, JSON.stringify(amounts)).toBe(name);
+	expect(classify('metamorphic', 'bgs', { quartz: 60, muscovite: 40 }, { protolith: 'sediment' }).name, '40% mica').toBe('Pelite');
+});
+
+test('minerals in a different order still count as the same rock', () => {
+	const found = Conventions.nearby(conventionOf('metamorphic', 'iugs'), { quartz: 40, biotite: 35, muscovite: 25 }, { foliation: 'schist' }, 5);
+	expect(found).toEqual([{ name: 'Muscovite-biotite-quartz schist', share: 100 }]);
+});
+
+test('every box has a short name for the bar, and no two in a rock type share one', () => {
+	for (const type of Conventions.ROCK_TYPES) for (const convention of type.conventions) {
+		const short = convention.inputs.flatMap(group => group.boxes).map(box => box.short);
+		expect(short.every(Boolean), type.id).toBe(true);
+		expect(new Set(short).size, type.id).toBe(short.length);
+	}
+});
+
 test('a rock right on a line goes to the field above it', () => {
 	expect(classify('plutonic', 'iugs', igneous(20, 40, 40, 0)).name).toBe('Monzogranite');
 	expect(classify('plutonic', 'iugs', igneous(19.9, 40.05, 40.05, 0)).name).toBe('Quartz monzonite');
@@ -134,6 +169,51 @@ test('typing names the rock, draws it, and copies it', async ({ page, context })
 	await page.locator('#plutonic-quartz').fill('abc');
 	await expect(page.locator('#rock-note')).toContainText('numbers only');
 	await expect(page.locator('#plutonic-quartz')).toHaveClass(/bad/);
+});
+
+test('the bar shows what is in and what is left, and stays at the top', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 700 });
+	await page.goto('./');
+	await expect(page.locator('#total-left')).toHaveText('100% left');
+	await page.locator('#plutonic-quartz').fill('10');
+	await page.locator('#plutonic-clinopyroxene').fill('15');
+	await expect(page.locator('#total-left')).toHaveText('75% left');
+	await expect(page.locator('#total-list button')).toHaveText(['Qz 10%', 'Cpx 15%']);
+	const widths = await page.locator('#total-meter').evaluate(meter => [...meter.children].map(part => part.getBoundingClientRect().width / meter.getBoundingClientRect().width));
+	expect(widths[0]).toBeCloseTo(0.1, 1);
+	expect(widths[1]).toBeCloseTo(0.15, 1);
+	await page.locator('#plutonic-plagioclase').fill('75');
+	await expect(page.locator('#total-left')).toHaveText('All 100% in');
+	await page.locator('#plutonic-plagioclase').fill('80');
+	await expect(page.locator('#total-left')).toHaveText('5% over');
+	await page.locator('#plutonic-plagioclase').fill('300');
+	await expect(page.locator('#total-left')).toHaveText('325 counted');
+	await page.evaluate(() => scrollTo(0, 900));
+	await expect.poll(() => page.locator('#total').evaluate(bar => Math.round(bar.getBoundingClientRect().top))).toBe(0);
+	await page.click('#total-list button:first-child');
+	await expect(page.locator('#plutonic-quartz')).toBeFocused();
+});
+
+test('metamorphic: a tucked-away mineral opens from the bar, and only the right questions show', async ({ page }) => {
+	await page.goto('./');
+	await page.click('label:has([value="metamorphic"])');
+	await expect(page.locator('#question-protolith')).toBeHidden();
+	await page.click('label:has([value="schist"])');
+	await page.locator('#metamorphic-quartz').fill('60');
+	await page.locator('#metamorphic-muscovite').fill('30');
+	await page.click('summary:has-text("Aluminium")');
+	await page.locator('#metamorphic-kyanite').fill('10');
+	await expect(page.locator('#rock-name')).toHaveText('Kyanite-muscovite-quartz schist');
+	await page.click('summary:has-text("Aluminium")');
+	await page.click('#total-list button:last-child');
+	await expect(page.locator('#metamorphic-kyanite')).toBeFocused();
+	await page.click('label:has([value="bgs"])');
+	await page.click('label:has([value="sediment"])');
+	await expect(page.locator('#rock-name')).toHaveText('Pelite');
+	await expect(page.locator('#others')).toHaveText('IUGS: Kyanite-muscovite-quartz schist');
+	await page.reload();
+	await expect(page.locator('#rock-name')).toHaveText('Pelite');
+	await expect(page.locator('#metamorphic-kyanite')).toBeVisible();
 });
 
 test('a refresh keeps the rock, and Clear can be undone', async ({ page }) => {

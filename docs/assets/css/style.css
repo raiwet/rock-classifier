@@ -4,9 +4,24 @@
 :where(html) { --brand: #7a4526; }
 @media (prefers-color-scheme: dark) { :where(html) { --brand: #e2a884; } }
 
-#rock-types { margin: 0 0 1.6rem; }
+#rock-types { margin: 0 0 1rem; }
 .tool #rock-types span { min-height: 40px; padding: 0 1rem; }
 .rock-type section + section, #nearby, .rock-chart { margin-top: 1.8rem; }
+
+/* The bar at the top: one piece for each mineral, and the empty end is what's left */
+.tool #total { margin-bottom: 0.8rem; }
+.total-row { display: flex; align-items: center; gap: 0.8rem; }
+#total-meter { display: flex; flex: 1; gap: 2px; min-width: 0; height: 24px; border-radius: 8px; background: var(--pill-bg); overflow: hidden; }
+#total-meter span { flex: none; box-sizing: border-box; min-width: 2px; margin-right: -2px; border-right: 2px solid var(--bg); background: var(--brand); color: var(--brand-ink); font-size: 0.8rem; font-weight: 600; line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; }
+#total-left { flex: none; min-width: 4.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+#total-left.over { color: var(--danger); }
+#total-list { display: flex; flex-wrap: wrap; gap: 0.3rem; max-height: 4.6rem; margin-top: 0.5rem; overflow-y: auto; }  /* two lines at most, so the bar never covers much of a phone */
+.tool #total-list button { flex: none; gap: 0.25rem; min-height: 32px; padding: 0 0.55rem; font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Minerals tucked away until they're needed */
+.more-minerals { margin-top: 1rem; }
+.more-minerals summary { padding: 0.4rem 0; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+.more-minerals .amount-boxes { margin: 0.5rem 0 1.2rem; }
 
 /* The amounts */
 .amount-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.8rem; align-items: end; }

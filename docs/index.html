@@ -42,8 +42,9 @@
 		<link rel="stylesheet" href="assets/css/style.css">
 		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
 		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
-		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view convention-sandstone convention-limestone plagioclase-type texture margin"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view convention-sandstone convention-limestone convention-metamorphic plagioclase-type texture foliation protolith margin"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
 		<script src="/projects/assets/js/2026-12-23/choices.js"></script>  <!-- tap a picked answer again to unpick it -->
+		<script src="/projects/assets/js/2026-12-23/pin.js" defer></script>  <!-- the bar stays at the top while scrolling -->
 		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
 		<script src="/projects/assets/js/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
 	</head>
@@ -55,6 +56,13 @@
 			<h1>Rock Classifier</h1>
 
 			<div class="choices" id="rock-types" role="radiogroup" aria-label="Rock type"></div>
+			<div class="pin" id="total">
+				<div class="total-row">
+					<div id="total-meter" role="img"></div>
+					<b id="total-left"></b>
+				</div>
+				<div id="total-list" hidden></div>
+			</div>
 			<div id="types"></div>
 
 			<section id="result" aria-labelledby="rock-name">
@@ -92,6 +100,7 @@
 						<h3>How it works</h3>
 						<p>Pick a rock type, then type in how much of each mineral there is. Leave a box empty if you didn’t look for it, and type 0 if you looked and it isn’t there.</p>
 						<p>Percentages and point counts both work: whatever it adds up to is rescaled to 100. For igneous rocks, if you leave out the dark minerals and the rest falls short of 100, the gap is counted as dark minerals.</p>
+						<p>The bar at the top fills up as you type and shows how much is left. Tap a mineral under it to go back to its box.</p>
 					</section>
 					<section class="part">
 						<h3>What it could be</h3>
@@ -112,6 +121,13 @@
 					<section class="part">
 						<h3>Limestone</h3>
 						<p><b>Dunham</b> goes by what holds the rock together: lime mud, or grains that touch. <b>Embry and Klovan</b> added names for rocks with over 10% of grains bigger than 2 mm: floatstone and rudstone.</p>
+					</section>
+					<section class="part">
+						<h3>Metamorphic</h3>
+						<p><b>IUGS</b> puts the minerals in front of the texture, least to most: garnet-biotite-quartz schist. Minerals under 5% are left out, except ones that show how hot and deep it got, like garnet or kyanite, which become “garnet-bearing”. Quartzite, marble, amphibolite, eclogite, serpentinite and calc-silicate rock have their own limits, and those names come first.</p>
+						<p>A <b>schist</b> splits along layers less than 1 cm apart. A <b>gneiss</b> splits along layers wider than that. With no foliation it’s a <b>granofels</b>.</p>
+						<p><b>BGS</b> (British Geological Survey) starts with what the rock was before. Old sediments are psammite, semipelite or pelite, by how much mica they have. Here “mica” means everything that isn’t quartz, feldspar, carbonate or a calc-silicate.</p>
+						<p>Greenschist, blueschist, granulite, hornfels, migmatite and mylonite depend on more than amounts, so this won’t suggest them.</p>
 					</section>
 					<section class="part">
 						<h3>Before you put it in a report</h3>

@@ -1,6 +1,6 @@
 # Rock Classifier
 
-Type in what a rock is made of, and get its name, the chart, and the names it could nearly be. It covers plutonic, volcanic, sandstone and limestone, and sandstones and limestones have two conventions each.
+Type in what a rock is made of, and get its name, the chart, and the names it could nearly be. It covers plutonic, volcanic, sandstone, limestone and metamorphic rocks, and the last three have two conventions each.
 
 Live at **[raiwet.ca/rock-classifier](https://raiwet.ca/rock-classifier/)**, served by GitHub Pages from `docs/`.
 
@@ -20,10 +20,12 @@ Live at **[raiwet.ca/rock-classifier](https://raiwet.ca/rock-classifier/)**, ser
 - **Plutonic and volcanic:** the IUGS scheme (Le Maitre and others, 2002). The limits were checked against the British Geological Survey's report RR 99-06 (Gillespie and Styles, 1999), which reproduces the IUGS charts, and against the BGS online definitions for lherzolite, websterite, norite and troctolite. The BGS troctolite entry says pyroxene is over 5%; this uses under 5%, since troctolite is plagioclase and olivine.
 - **Sandstone:** Folk (1980), *Petrology of Sedimentary Rocks*, and Dott (1964) as revised by Pettijohn and others. For Dott, subarkose and sublitharenite run up to 25% feldspar or rock fragments; some books stop them at 75% quartz instead.
 - **Limestone:** Dunham (1962), and Embry and Klovan (1971).
+- **Metamorphic, IUGS:** Fettes and Desmons (2007). The book itself wasn't available, so the limits come from its published papers' summaries. Marble (over 50% carbonate, pure over 95%), amphibolite (at least 75% hornblende and plagioclase, at least 30% hornblende, which is at least half the dark minerals), eclogite (over 75% garnet and omphacite, no plagioclase) and the 5% rule for names agree between them. Quartzite and serpentinite don't: this uses over 80% for both, from an Italian university's translation of the definitions, and a US teaching handout says over 75% for quartzite and over 50% for serpentinite.
+- **Metamorphic, BGS:** report RR 99-02 (Robertson, 1999). It gives no numbers for amphibolite, so this uses the IUGS ones.
 
 **Its own additions, not from a published scheme:** "Hornblende-bearing" and "Olivine-bearing" gabbros, for rocks with both of those minerals (the published charts take one at a time), and counting a gap up to 100% as dark minerals. The IUGS splits tephrite from basanite on olivine in the norm; this uses the olivine typed in.
 
-**Not covered yet:** metamorphic rocks, the BGS names, and anything named from chemistry (TAS).
+**Not covered yet:** the BGS names for igneous and sedimentary rocks, metamorphic names that depend on more than amounts (like greenschist, granulite and hornfels), and anything named from chemistry (TAS).
 
 ## Tests
 
@@ -45,7 +47,7 @@ It also loads files shared by all the tools from the main site (raiwet.github.io
 dated release. This one uses **2026-12-23**:
 
 - `/projects/assets/css/2026-12-23/`: `tool.css` (the base look), `popup.css` (the Guide pop-up) and `scroll.css` (scroll bars)
-- `/projects/assets/js/2026-12-23/`: `look.js`, `remember.js`, `choices.js`, `guide.js`, `popup.js`, `install.js` and `store.js`
+- `/projects/assets/js/2026-12-23/`: `look.js`, `remember.js`, `choices.js`, `guide.js`, `popup.js`, `pin.js`, `install.js` and `store.js`
 
 To move it to a newer release, change `2026-12-23` in `docs/index.html` and `docs/sw.js`, and check
 the tool still looks and works right. Details are in the main site's `docs/projects/assets/README.md`.

@@ -1,0 +1,178 @@
+(function () {
+	const $ = id => document.getElementById(id);
+	const el = (tag, set, ...inside) => { const made = Object.assign(document.createElement(tag), set); made.append(...inside); return made; };
+	const drawn = (tag, set, ...inside) => { const made = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [name, value] of Object.entries(set)) made.setAttribute(name, value); made.append(...inside); return made; };
+	const picked = name => (document.querySelector(`[name="${name}"]:checked`) || {}).value;
+	const pills = (name, options, first) => options.map(([value, text]) => el('label', {}, el('input', { type: 'radio', name, value, checked: value === first }), el('span', { textContent: text })));
+
+	// ── What's typed in, kept for this browser tab so a refresh doesn't lose it ──
+	const STORAGE_KEY = 'rock-classifier';
+	let typed = {};  // by rock type, then by box: switching convention keeps the numbers
+	try { typed = JSON.parse(sessionStorage.getItem(STORAGE_KEY)) || {}; } catch (e) {}
+	const keep = () => { try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(typed)); } catch (e) {} };
+
+	// A number, null for an empty box, or NaN for something that isn't a number
+	const read = text => { const tidy = (text || '').trim().replace(/\s*%$/, '').replace(',', '.'); return tidy === '' ? null : /^(\d+\.?\d*|\.\d+)$/.test(tidy) ? Number(tidy) : NaN; };
+
+	// ── The page: a part for each rock type ──────
+	$('rock-types').append(...pills('view', Conventions.ROCK_TYPES.map(type => [type.id, type.name]), Conventions.ROCK_TYPES[0].id));
+	for (const type of Conventions.ROCK_TYPES) {
+		const part = el('div', { id: `type-${type.id}`, className: 'rock-type' });
+		if (type.conventions.length > 1) {
+			const row = el('div', { className: 'choices' }, ...pills(`convention-${type.id}`, type.conventions.map(convention => [convention.id, convention.name]), type.conventions[0].id));
+			row.setAttribute('role', 'radiogroup');
+			row.setAttribute('aria-label', 'Convention');
+			part.append(el('section', {}, el('h2', { textContent: 'Convention' }), row));
+		}
+		// Every box any of its conventions asks for, once each
+		const made = new Set();
+		for (const { inputs, questions } of [...type.conventions].sort((a, b) => b.inputs.flatMap(group => group.boxes).length - a.inputs.flatMap(group => group.boxes).length)) {
+			for (const question of questions) if (!made.has(question.id)) {
+				made.add(question.id);
+				const row = el('div', { className: 'choices' }, ...pills(question.id, question.options));
+				row.dataset.unpick = '';
+				row.setAttribute('role', 'radiogroup');
+				row.setAttribute('aria-label', question.title);
+				part.append(el('section', { className: 'question' }, el('h2', { textContent: question.title }), row));
+			}
+			for (const group of inputs) {
+				const boxes = group.boxes.filter(box => !made.has(box.id)).map(box => { made.add(box.id); return amountBox(type, box); });
+				if (boxes.length) part.append(el('section', {}, el('h2', { textContent: group.title }), el('div', { className: 'amount-boxes' }, ...boxes)));
+			}
+		}
+		// Percentages first, then what the plagioclase is
+		if (type.id === 'plutonic') part.append(part.querySelector('.question'));
+		$('types').append(part);
+	}
+
+	function amountBox(type, box) {
+		const id = `${type.id}-${box.id}`;
+		const input = el('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', enterKeyHint: 'next', value: (typed[type.id] || {})[box.id] || '' });
+		input.addEventListener('input', () => { (typed[type.id] = typed[type.id] || {})[box.id] = input.value; keep(); update(); });
+		input.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === input) input.select(); }, 0));
+		input.addEventListener('keydown', e => {  // on to the next box, and the last one puts a phone's keyboard away
+			if (e.key !== 'Enter') return;
+			const boxes = [...document.querySelectorAll('#types input[type="text"]')].filter(other => other.offsetParent), next = boxes[boxes.indexOf(input) + 1];
+			if (next) next.focus(); else input.blur();
+		});
+		const label = el('label', { htmlFor: id }, box.name);
+		if (box.hint) label.append(el('span', { className: 'box-hint', textContent: box.hint }));
+		return el('div', { className: 'amount-box' }, label, input);
+	}
+
+	// ── The name, and everything that goes with it ──
+	let answer = null;  // what Copy copies
+	function update() {
+		const type = Conventions.ROCK_TYPES.find(type => type.id === picked('view'));
+		for (const { id } of Conventions.ROCK_TYPES) $(`type-${id}`).hidden = id !== type.id;
+		const convention = type.conventions.find(convention => convention.id === picked(`convention-${type.id}`)) || type.conventions[0];
+		const boxes = convention.inputs.flatMap(group => group.boxes);
+		for (const input of document.querySelectorAll(`#type-${type.id} input[type="text"]`)) {
+			input.closest('.amount-box').hidden = !boxes.some(box => input.id === `${type.id}-${box.id}`);
+			input.classList.toggle('bad', Number.isNaN(read(input.value)));
+		}
+		const amountsFor = asked => Object.fromEntries(asked.inputs.flatMap(group => group.boxes).map(box => [box.id, read((typed[type.id] || {})[box.id])]));
+		const amounts = amountsFor(convention), values = Object.values(amounts), total = values.reduce((sum, value) => sum + (value || 0), 0);
+		const answers = Object.fromEntries(convention.questions.map(question => [question.id, picked(question.id)]));
+
+		const wrong = values.some(Number.isNaN), result = wrong ? { problem: 'Type numbers only, like 30 or 12.5.' } : Conventions.classify(convention, amounts, answers);
+		const { name, problem, facts = [], notes = [], plots = [] } = result;
+		answer = name ? { name, source: convention.source, boxes: boxes.filter(box => amounts[box.id] !== null).map(box => `${box.name.charAt(0).toLowerCase()}${box.name.slice(1)} ${amounts[box.id]}`) } : null;
+
+		$('rock-name').textContent = name || (problem ? 'Not yet' : 'Your rock');
+		$('rock-name').classList.toggle('muted', !name);
+		$('rock-note').textContent = problem || (name ? convention.source : 'Type in what it\u2019s made of. Percentages or point counts both work.');
+		const scaled = name && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
+		$('facts').replaceChildren(...[...facts, ...notes, ...scaled].map(text => el('li', { textContent: text })));
+		$('copy').disabled = !name;
+		$('clear').disabled = !Object.values(typed[type.id] || {}).some(Boolean);
+
+		// The same rock in its type's other conventions
+		const others = name ? type.conventions.filter(other => other !== convention).map(other => [other, Conventions.classify(other, amountsFor(other), answers).name]).filter(([, name]) => name) : [];
+		$('others').hidden = !others.length;
+		$('others').textContent = others.map(([other, name]) => `${other.name}: ${name}`).join('. ');
+
+		// How sure is it?
+		const margin = Number(picked('margin')), names = name && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin).filter(found => found.share >= 1).slice(0, 6) : [];
+		$('nearby').hidden = !names.length;
+		$('nearby-list').replaceChildren(...names.map(({ name, share }) => el('div', { className: 'bar-row' }, el('div', {},
+			el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: `${Math.round(share)}%` })),
+			el('div', { className: 'meter' }, Object.assign(el('span', {}), { style: `width: ${share}%` }))))));
+
+		$('charts').replaceChildren(...(plots.length ? plots : convention.charts.map(chart => ({ chart }))).map(drawChart));
+	}
+
+	// ── Charts ───────────────────────────────────
+	const WIDTH = 400, MARGIN = 24;
+	const middle = shape => {  // the middle of a field, by area
+		let area = 0, x = 0, y = 0;
+		shape.forEach(([x1, y1], i) => { const [x2, y2] = shape[(i + 1) % shape.length], cross = x1 * y2 - x2 * y1; area += cross; x += (x1 + x2) * cross; y += (y1 + y2) * cross; });
+		return [x / (3 * area), y / (3 * area)];
+	};
+
+	function drawChart({ chart, point, field: current }) {
+		const halves = chart.partner ? (chart.upsideDown ? [chart.partner, chart] : [chart, chart.partner]) : [chart];
+		const SIDE = halves.length > 1 ? 300 : 340, HEIGHT = SIDE * Math.sqrt(3) / 2;  // the diamond is narrower, to leave room for its side labels
+		const place = ([top, left, right], upsideDown) => [(WIDTH - SIDE) / 2 + SIDE * (right + top / 2) / 100, MARGIN + HEIGHT + (upsideDown ? 1 : -1) * HEIGHT * top / 100];
+		const spot = el('p', { className: 'field-name' }), key = el('ol', { className: 'field-key' }), codes = new Map();
+		const picture = drawn('svg', { viewBox: `0 0 ${WIDTH} ${MARGIN * 2 + HEIGHT * halves.length}`, role: 'img', 'aria-label': `${chart.title} chart${current ? `, with this rock in ${current.name}` : ''}` });
+		const say = field => { spot.textContent = field ? field.name : 'Tap a field to see its name.'; };
+		for (const half of halves) half.fields.forEach((field, i) => {
+			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = middle(shape);
+			const made = drawn('path', { d: `M${shape.map(corner => corner.map(value => value.toFixed(1)).join(' ')).join('L')}Z`, class: field === current ? 'field current-field' : 'field' }, drawn('title', {}, field.name));
+			made.addEventListener('click', () => {
+				const again = made.classList.contains('picked-field');
+				picture.querySelectorAll('.picked-field').forEach(other => other.classList.remove('picked-field'));
+				made.classList.toggle('picked-field', !again);
+				say(again ? current : field);
+			});
+			picture.append(made, drawn('text', { x: x.toFixed(1), y: (y + 3.5).toFixed(1), class: field === current ? 'field-code current-code' : 'field-code' }, code));
+			codes.set(code, field.name);
+		});
+		const [top, left, right] = halves[0].poles, baseline = MARGIN + HEIGHT;
+		picture.append(drawn('text', { x: WIDTH / 2, y: MARGIN - 9, class: 'pole' }, top.name));
+		if (halves.length > 1) picture.append(drawn('text', { x: WIDTH / 2, y: baseline + HEIGHT + 17, class: 'pole' }, halves[1].poles[0].name));
+		// Beside the diamond's corners there's no room for whole words, so those two sit above them, clear of its edges
+		const cornerY = halves.length > 1 ? baseline - 50 : baseline + 17;
+		picture.append(drawn('text', { x: halves.length > 1 ? 0 : 6, y: cornerY, class: 'pole pole-left' }, ...poleLines(left.name, halves.length > 1, 0)));
+		picture.append(drawn('text', { x: halves.length > 1 ? WIDTH : WIDTH - 6, y: cornerY, class: 'pole pole-right' }, ...poleLines(right.name, halves.length > 1, WIDTH)));
+		if (point) {
+			const [x, y] = place(chart.poles.map(pole => point[pole.id]), chart.upsideDown);
+			picture.append(drawn('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 7, class: 'rock-point' }));
+		}
+		for (const [code, name] of codes) key.append(el('li', {}, el('b', { textContent: code }), ` ${name}`));
+		say(current);
+		return el('section', { className: 'rock-chart' }, el('h2', { textContent: chart.title }), picture, spot, el('details', {}, el('summary', { textContent: 'All the fields' }), key));
+	}
+	function poleLines(name, stacked, x) {
+		if (!stacked || !name.includes(' ')) return [name];
+		const [first, ...rest] = name.split(' ');
+		return [drawn('tspan', { x, dy: -14 }, first), drawn('tspan', { x, dy: 14 }, rest.join(' '))];
+	}
+
+	// ── Buttons ──────────────────────────────────
+	$('copy').addEventListener('click', async () => {
+		let said = 'Copied';
+		try { await navigator.clipboard.writeText(`${answer.name} (${answer.source})${answer.boxes.length ? `: ${answer.boxes.join(', ')}` : ''}`); } catch (e) { said = 'Couldn\u2019t copy'; }
+		$('copy').textContent = said;
+		setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
+	});
+	let cleared = null;
+	$('clear').addEventListener('click', () => {
+		const type = picked('view');
+		cleared = { type, amounts: typed[type] };
+		fillIn(type, {});
+		$('undo').hidden = false;
+	});
+	$('undo').addEventListener('click', () => { document.querySelector(`[name="view"][value="${cleared.type}"]`).checked = true; fillIn(cleared.type, cleared.amounts); });
+	function fillIn(type, amounts) {
+		typed[type] = amounts;
+		for (const input of document.querySelectorAll(`#type-${type} input[type="text"]`)) input.value = amounts[input.id.slice(type.length + 1)] || '';
+		$('undo').hidden = true;
+		keep();
+		update();
+	}
+	document.querySelector('main').addEventListener('change', e => { if (e.target.type === 'radio') update(); });
+	document.addEventListener('input', () => { $('undo').hidden = true; });
+	update();
+})();

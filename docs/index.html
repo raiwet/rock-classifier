@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!--
+	Rock Classifier: raiwet.ca/rock-classifier/
+	Type in what a rock is made of, and it gives the name, the chart, and the names it could
+	nearly be. Each rock type can have more than one convention.
+
+	Everything happens on your device. Nothing is sent, and the Content-Security-Policy below
+	stops the page from making data requests. What's typed in is kept until the tab is closed.
+
+	The conventions and their limits are in conventions.js, the chart geometry is in charts.js,
+	and the page is in app.js.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Rock Classifier</title>
+		<meta name="description" content="Enter what a rock is made of and get its name, with the chart and the names it could nearly be.">
+		<!-- How the link looks when shared (Teams, Outlook, Messages, LinkedIn…) -->
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="Michael Raiwet">
+		<meta property="og:locale" content="en_CA">
+		<meta property="og:url" content="https://raiwet.ca/rock-classifier/">
+		<meta property="og:title" content="Rock Classifier">
+		<meta property="og:description" content="Enter what a rock is made of and get its name, with the chart and the names it could nearly be.">
+		<meta property="og:image" content="https://raiwet.ca/rock-classifier/assets/png/share.png">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content="Rock Classifier icon">
+		<meta name="twitter:card" content="summary_large_image">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="assets/png/icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="assets/svg/icon.svg">
+		<link rel="apple-touch-icon" href="assets/png/icon.png">
+		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
+		<meta name="theme-color" content="#7a4526">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/scroll.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/tool.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/popup.css">
+		<script defer src="/projects/assets/js/2026-12-23/popup.js"></script>  <!-- the Guide pop-up -->
+		<link rel="stylesheet" href="assets/css/style.css">
+		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
+		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view convention-sandstone convention-limestone plagioclase-type texture margin"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/choices.js"></script>  <!-- tap a picked answer again to unpick it -->
+		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/projects/assets/js/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="assets/svg/icon.svg" alt="">
+			<h1>Rock Classifier</h1>
+
+			<div class="choices" id="rock-types" role="radiogroup" aria-label="Rock type"></div>
+			<div id="types"></div>
+
+			<section id="result" aria-labelledby="rock-name">
+				<div aria-live="polite">
+					<h2 id="rock-name"></h2>
+					<p id="rock-note" class="muted"></p>
+				</div>
+				<p id="others" hidden></p>
+				<ul id="facts"></ul>
+				<div class="row">
+					<button type="button" class="main" id="copy">Copy</button>
+					<button type="button" id="clear">Clear</button>
+					<button type="button" id="undo" hidden>Undo</button>
+				</div>
+			</section>
+			<section id="nearby" hidden>
+				<h2>What it could be</h2>
+				<p>If each amount could be off by:</p>
+				<div class="choices" role="radiogroup" aria-label="How far off each amount could be">
+					<label><input type="radio" name="margin" value="2"><span>±2</span></label>
+					<label><input type="radio" name="margin" value="5" checked><span>±5</span></label>
+					<label><input type="radio" name="margin" value="10"><span>±10</span></label>
+				</div>
+				<div id="nearby-list"></div>
+			</section>
+			<div id="charts"></div>
+
+			<div class="foot">
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+						<h3>How it works</h3>
+						<p>Pick a rock type, then type in how much of each mineral there is. Leave a box empty if you didn’t look for it, and type 0 if you looked and it isn’t there.</p>
+						<p>Percentages and point counts both work: whatever it adds up to is rescaled to 100. For igneous rocks, if you leave out the dark minerals and the rest falls short of 100, the gap is counted as dark minerals.</p>
+					</section>
+					<section class="part">
+						<h3>What it could be</h3>
+						<p>Amounts judged by eye are often off by 5 or more. This tries 2,000 versions of your rock, each amount nudged up or down at random, and shows how often each name came up. It only covers slips in the amounts, not a mineral you’ve mistaken for another.</p>
+					</section>
+					<section class="part">
+						<h3>Plutonic and volcanic</h3>
+						<p>These use the IUGS double triangle (QAPF): quartz, alkali feldspar, plagioclase and feldspathoids, rescaled to 100 without the dark minerals. Albite (An0 to An5) counts as alkali feldspar. Over 90% dark minerals, it’s ultramafic and named from olivine, pyroxene and hornblende.</p>
+						<p>Gabbro and diorite share a field. Plagioclase above An50 makes it gabbro, and under 10% dark minerals makes it anorthosite.</p>
+						<p>Many lavas are too fine-grained, or too glassy, to name this way. Those need their chemistry (the TAS chart), which this tool doesn’t do.</p>
+					</section>
+					<section class="part">
+						<h3>Sandstone</h3>
+						<p><b>Folk</b> looks only at the sand grains and leaves out matrix and cement. Chert counts as a rock fragment, and bits of granite or gneiss count as feldspar.</p>
+						<p><b>Dott</b> starts with the matrix: under 15% is an arenite, up to 75% is a wacke, and more is a mudrock. Chert counts with the quartz.</p>
+						<p>Both are worked out every time, so you can see where they disagree.</p>
+					</section>
+					<section class="part">
+						<h3>Limestone</h3>
+						<p><b>Dunham</b> goes by what holds the rock together: lime mud, or grains that touch. <b>Embry and Klovan</b> added names for rocks with over 10% of grains bigger than 2 mm: floatstone and rudstone.</p>
+					</section>
+					<section class="part">
+						<h3>Before you put it in a report</h3>
+						<p>The names follow published limits, but a name is only as good as the amounts behind it. A rock near a line could fairly be called either name, so say how you measured it and which convention you used.</p>
+					</section>
+					<section class="part">
+						<h3>Privacy</h3>
+						<p>Everything happens on your device. What you type stays until you close the tab, and is never sent anywhere.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+		<script src="assets/js/charts.js"></script>
+		<script src="assets/js/conventions.js"></script>
+		<script src="assets/js/app.js"></script>
+	</body>
+</html>

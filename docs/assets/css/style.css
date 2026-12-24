@@ -1,0 +1,51 @@
+/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
+:where(html) { --brand: #7a4526; }
+@media (prefers-color-scheme: dark) { :where(html) { --brand: #e2a884; } }
+
+#rock-types { margin: 0 0 1.6rem; }
+.tool #rock-types span { min-height: 40px; padding: 0 1rem; }
+.rock-type section + section, #nearby, .rock-chart { margin-top: 1.8rem; }
+
+/* The amounts */
+.amount-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.8rem; align-items: end; }
+.tool .amount-boxes label { font-size: 0.95rem; line-height: 1.35; }
+.box-hint { display: block; color: var(--text-muted); font-size: 0.85rem; font-weight: 400; }
+.tool .amount-boxes input { padding: 0 0.9rem; font-variant-numeric: tabular-nums; }
+
+/* The answer */
+#result { margin-top: 1.8rem; padding: 1.1rem 1.2rem; border-radius: 16px; background: var(--pill-bg); }
+#rock-name { margin: 0; font-size: 1.6rem; line-height: 1.25; overflow-wrap: anywhere; }
+.tool #rock-note { margin: 0.2rem 0 0; }
+.tool #others { margin: 0.6rem 0 0; font-weight: 600; }
+#facts { margin: 0.8rem 0 0; padding-left: 1.2rem; }
+#facts:empty { display: none; }
+#clear { background: var(--bg); }
+#undo { background: var(--bg); }
+@media (hover: hover) { :is(#clear, #undo):hover { background: var(--btn-hover); } }
+#nearby .choices span { min-height: 40px; }
+
+/* The charts */
+.rock-chart svg { display: block; width: 100%; max-width: 32rem; margin: 0 auto; }
+.field { fill: var(--bg); stroke: color-mix(in srgb, var(--brand) 60%, var(--bg)); stroke-width: 1; cursor: pointer; }
+@media (hover: hover) { .field:hover { fill: var(--pill-bg); } }
+.picked-field { fill: color-mix(in srgb, var(--brand) 35%, var(--bg)); }
+.current-field { fill: var(--brand); }
+.field-code { fill: var(--text-muted); font-size: 10px; text-anchor: middle; pointer-events: none; }
+.current-code { fill: var(--brand-ink); font-weight: 600; }
+.pole { fill: var(--text); font-size: 13px; font-weight: 600; text-anchor: middle; }
+.pole-left { text-anchor: start; }
+.pole-right { text-anchor: end; }
+.rock-point { fill: var(--text); stroke: var(--bg); stroke-width: 3; pointer-events: none; }
+.tool .field-name { min-height: 1.6rem; margin: 0.6rem 0 0; font-weight: 600; text-align: center; }
+.rock-chart summary { padding: 0.5rem 0; font-size: 1rem; cursor: pointer; }
+.field-key { margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.field-key b { display: inline-block; min-width: 2.2rem; }
+
+@media (min-width: 700px) {
+	.amount-boxes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.field-key { columns: 2; }
+}
+
+}

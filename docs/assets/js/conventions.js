@@ -8,6 +8,8 @@
 //              or { problem } when it can't name the rock. Add `same` when names that differ only
 //              in word order should count as one in "What it could be". Its limits belong in a chart
 //              (see charts.js), so they're drawn as well as used.
+//   partial    true when it leaves something out on purpose (a sandstone's cement), so what's
+//              typed in needn't reach 100
 //   assay      true for a chemical analysis, which is off by a share of each number, and
 //              needn't add up to exactly 100
 // A rock type whose conventions answer different questions is `unrelated`, so they aren't compared.
@@ -359,8 +361,8 @@ const Conventions = (function () {
 		{ id: 'plutonic', name: 'Plutonic', conventions: [{ id: 'iugs', name: 'IUGS', source: 'IUGS (Le Maitre and others, 2002)', prepare: fillGap, charts: [PLUTONIC.above], inputs: PLUTONIC_BOXES, questions: [{ id: 'plagioclase-type', title: 'Plagioclase type', options: [['sodic', 'Below An50'], ['calcic', 'Above An50']] }], classify: classifyPlutonic }] },
 		{ id: 'volcanic', name: 'Volcanic', conventions: [{ id: 'iugs', name: 'IUGS', source: 'IUGS (Le Maitre and others, 2002)', prepare: fillGap, charts: [VOLCANIC.above], inputs: VOLCANIC_BOXES, questions: [], classify: classifyVolcanic }] },
 		{ id: 'sandstone', name: 'Sandstone', conventions: [
-			{ id: 'folk', name: 'Folk', source: 'Folk (1980)', charts: [FOLK], inputs: [{ title: 'What it\u2019s made of', boxes: SAND_BOXES }], questions: [], classify: classifyFolk },
-			{ id: 'dott', name: 'Dott', source: 'Dott (1964), as revised by Pettijohn and others', charts: [ARENITE], inputs: [{ title: 'What it\u2019s made of', boxes: [...SAND_BOXES, { id: 'matrix', name: 'Matrix', short: 'Matrix', hint: 'mud between the grains' }] }], questions: [], classify: classifyDott },
+			{ id: 'folk', name: 'Folk', source: 'Folk (1980)', partial: true, charts: [FOLK], inputs: [{ title: 'What it\u2019s made of', boxes: SAND_BOXES }], questions: [], classify: classifyFolk },
+			{ id: 'dott', name: 'Dott', source: 'Dott (1964), as revised by Pettijohn and others', partial: true, charts: [ARENITE], inputs: [{ title: 'What it\u2019s made of', boxes: [...SAND_BOXES, { id: 'matrix', name: 'Matrix', short: 'Matrix', hint: 'mud between the grains' }] }], questions: [], classify: classifyDott },
 		] },
 		{ id: 'limestone', name: 'Limestone', conventions: [
 			{ id: 'embry-klovan', name: 'Embry and Klovan', source: 'Dunham (1962), as extended by Embry and Klovan (1971)', charts: [], inputs: [{ title: 'What it\u2019s made of', boxes: LIME_BOXES }], questions: [TEXTURE], classify: (amounts, answers) => classifyDunham(amounts, answers, true) },

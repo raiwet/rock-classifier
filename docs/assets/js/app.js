@@ -12,7 +12,9 @@
 	const keep = () => { try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(typed)); } catch (e) {} };
 
 	// A number, null for an empty box, or NaN for something that isn't a number
-	const read = text => { const tidy = (text || '').trim().replace(/\s*%$/, '').replace(',', '.'); return tidy === '' ? null : /^(\d+\.?\d*|\.\d+)$/.test(tidy) ? Number(tidy) : NaN; };
+	const read = text => { const typedIn = (text || '').trim().replace(/\s*%$/, '').replace(',', '.'); return typedIn === '' ? null : /^(\d+\.?\d*|\.\d+)$/.test(typedIn) ? Number(typedIn) : NaN; };
+
+	const tidy = value => String(Math.round(value * 10) / 10);  // for showing
 
 	// ── The page: a part for each rock type ──────
 	$('rock-types').append(...pills('view', Conventions.ROCK_TYPES.map(type => [type.id, type.name]), Conventions.ROCK_TYPES[0].id));
@@ -105,10 +107,13 @@
 		const { name, problem, facts = [], notes = [], plots = [] } = result;
 		answer = name ? { name, source: convention.source, boxes: boxes.filter(box => amounts[box.id] !== null).map(box => `${box.asWritten ? box.name : box.name.charAt(0).toLowerCase() + box.name.slice(1)} ${amounts[box.id]}`) } : null;
 
+		// Not everything is in yet. (With no dark minerals typed in, the gap is counted as those.)
+		const prepared = convention.prepare ? convention.prepare(amounts) : amounts, left = 100 - total;
+		const unfinished = Boolean(name) && total > 0 && left > 2 && !convention.partial && !convention.assay && !prepared.gap;
 		$('rock-name').textContent = name || (problem ? 'Not yet' : 'Your rock');
 		$('rock-name').classList.toggle('muted', !name);
-		$('rock-note').textContent = problem || (name ? convention.source : convention.assay ? 'Type in its analysis, or paste it from a spreadsheet.' : 'Type in what it\u2019s made of. Percentages or point counts both work.');
-		const scaled = name && !convention.assay && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
+		$('rock-note').textContent = problem || (unfinished ? `So far, with ${tidy(left)}% left to fill in. ${convention.source}` : name ? convention.source : convention.assay ? 'Type in its analysis, or paste it from a spreadsheet.' : 'Type in what it\u2019s made of. Percentages or point counts both work.');
+		const scaled = name && !unfinished && !convention.assay && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
 		$('rock-description').replaceChildren(...(name ? describe(name) : []));
 		$('facts').replaceChildren(...[...facts, ...notes, ...scaled].map(text => el('li', { textContent: text })));
 		$('copy').disabled = !name;
@@ -120,10 +125,12 @@
 		$('others').textContent = others.map(([other, name]) => `${other.name}: ${name}`).join('. ');
 
 		// How sure is it?
-		const margin = Number(picked('margin')), found = name && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin) : [];
+		const margin = Number(picked('margin')), found = name && !unfinished && values.some(value => value > 0) ? Conventions.nearby(convention, amounts, answers, margin) : [];
 		const names = found.filter(({ share }) => share >= 1).slice(0, 6), rest = 100 - names.reduce((sum, { share }) => sum + share, 0);
 		if (names.length && rest >= 1) names.push({ name: 'Something else', share: rest });
-		$('nearby').hidden = !names.length;
+		$('nearby').hidden = !names.length && !unfinished;
+		$('nearby-note').textContent = unfinished ? `Fill in the last ${tidy(left)}% first. Until then, it could still be many things.` : names.length === 1 ? `${names[0].name} every time, so that wouldn\u2019t change its name.` : names.length ? 'How often each name comes up:' : '';
+		$('margin-choices').hidden = $('margin-note').hidden = unfinished;
 		$('margin-note').textContent = convention.assay ? 'If each number could be off by this % of itself:' : 'If each amount could be off by:';
 		$('nearby-list').replaceChildren(...names.map(({ name, share }) => el('div', { className: 'bar-row' }, el('div', {},
 			el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: `${Math.round(share)}%` })),
@@ -133,11 +140,10 @@
 	}
 
 	// ── The bar at the top: what's been put in, and what's left ──
-	const tidy = value => String(Math.round(value * 10) / 10);
 	function showTotal(type, parts, total, assay) {
 		const left = 100 - total, room = Math.max(100, total);
 		const isFull = assay && Math.abs(left) <= 2;  // an analysis rarely adds up to exactly 100
-		$('total-left').textContent = isFull ? `Total ${tidy(total)}` : Math.abs(left) < 0.05 ? 'All 100% in' : left > 0 ? `${tidy(left)}% left` : total > 150 ? `${tidy(total)} counted` : `${tidy(-left)}% over`;  // well past 100, they're point counts
+		$('total-left').textContent = isFull ? `Total ${tidy(total)}` : Math.abs(left) < 0.05 ? '0% left' : left > 0 ? `${tidy(left)}% left` : total > 150 ? `${tidy(total)} counted` : `${tidy(-left)}% over`;  // well past 100, they're point counts
 		$('total-left').classList.toggle('over', !isFull && left <= -0.05 && total <= 150);
 		$('total-meter').setAttribute('aria-label', `${tidy(total)} of 100 filled in`);
 		$('total-meter').replaceChildren(...parts.map(({ name, short, amount }) => {
@@ -145,7 +151,6 @@
 			part.style.width = `${share}%`;
 			return part;
 		}));
-		$('total-list').hidden = !parts.length;
 		$('total-list').replaceChildren(...parts.map(({ id, name, short, amount }) => {
 			const made = el('button', { type: 'button' }, el('b', { textContent: short }), ` ${tidy(amount)}${total > 150 ? '' : '%'}`);
 			made.setAttribute('aria-label', `${name} ${tidy(amount)}: go to its box`);

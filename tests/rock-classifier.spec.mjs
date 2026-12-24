@@ -253,7 +253,7 @@ test('the bar shows what is in and what is left, and stays at the top', async ({
 	expect(widths[0]).toBeCloseTo(0.1, 1);
 	expect(widths[1]).toBeCloseTo(0.15, 1);
 	await page.locator('#plutonic-plagioclase').fill('75');
-	await expect(page.locator('#total-left')).toHaveText('All 100% in');
+	await expect(page.locator('#total-left')).toHaveText('0% left');
 	await page.locator('#plutonic-plagioclase').fill('80');
 	await expect(page.locator('#total-left')).toHaveText('5% over');
 	await page.locator('#plutonic-plagioclase').fill('300');
@@ -318,8 +318,15 @@ test('with an iPhone keyboard up, the bar follows what is on screen', async ({ p
 	await page.locator('#plutonic-olivine').focus();
 	await page.evaluate(() => window.keyboard(450, 120));
 	await expect.poll(top).toBe(120);
+	// Leaving the box lets go at once, before Safari says the keyboard has gone, and going to another keeps it
+	await page.locator('#plutonic-hornblende').focus();
+	await page.waitForTimeout(100);
+	expect(await top()).toBe(120);
+	await page.evaluate(() => document.activeElement.blur());
+	await expect.poll(top).toBe(0);
 	await page.evaluate(() => window.keyboard(800, 24));  // put away, though Safari can leave a few pixels behind
 	await expect.poll(top).toBe(0);
+	await page.locator('#plutonic-olivine').focus();
 	// A box that ends up behind the bar is brought out from under it
 	await page.evaluate(() => { const box = document.getElementById('plutonic-olivine'); scrollBy(0, box.getBoundingClientRect().top - 130); window.keyboard(450, 120); });
 	await expect.poll(() => page.evaluate(() => document.getElementById('plutonic-olivine').getBoundingClientRect().top - document.getElementById('total').getBoundingClientRect().bottom)).toBeGreaterThan(0);
@@ -342,6 +349,34 @@ test('chemistry: paste, name, charts and total', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Trace elements' })).toBeHidden();
 	await page.reload();
 	await expect(page.locator('#rock-name')).toHaveText('Metaluminous');
+});
+
+test('says when it is unfinished, and what the margin changes', async ({ page }) => {
+	await page.goto('./');
+	await page.locator('#plutonic-quartz').fill('25');
+	await page.locator('#plutonic-pyroxene').fill('15');
+	await page.locator('#plutonic-dark').fill('15');
+	await expect(page.locator('#rock-note')).toContainText('So far, with 45% left');
+	await expect(page.locator('#nearby-note')).toContainText('Fill in the last 45% first');
+	await expect(page.locator('#margin-choices')).toBeHidden();
+	await page.locator('#plutonic-pyroxene').fill('');
+	await page.locator('#plutonic-dark').fill('10');
+	await page.locator('#plutonic-alkali').fill('25');
+	await page.locator('#plutonic-plagioclase').fill('40');
+	await expect(page.locator('#rock-note')).not.toContainText('So far');
+	const shares = () => page.locator('#nearby-list .bar-row').allTextContents();
+	const at5 = await shares();
+	await page.click('label:has([name="margin"][value="10"])');
+	expect(await shares()).not.toEqual(at5);
+	await page.locator('#plutonic-quartz').fill('40');
+	await page.locator('#plutonic-alkali').fill('25');
+	await page.locator('#plutonic-plagioclase').fill('25');
+	await page.click('label:has([name="margin"][value="2"])');
+	await expect(page.locator('#nearby-note')).toContainText('Monzogranite every time');
+	// A sandstone's cement isn't asked for, so it's never unfinished
+	await page.click('label:has([value="sandstone"])');
+	await page.locator('#sandstone-quartz').fill('70');
+	await expect(page.locator('#rock-note')).toHaveText('Folk (1980)');
 });
 
 test('a refresh keeps the rock, and Clear can be undone', async ({ page }) => {

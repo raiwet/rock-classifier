@@ -57,11 +57,11 @@
 
 			<div class="choices" id="rock-types" role="radiogroup" aria-label="Rock type"></div>
 			<div class="pin pin-keyboard" id="total">
+				<div id="total-meter" role="img"></div>
 				<div class="total-row">
-					<div id="total-meter" role="img"></div>
+					<div id="total-list"></div>
 					<b id="total-left"></b>
 				</div>
-				<div id="total-list" hidden></div>
 			</div>
 			<div id="types"></div>
 
@@ -82,11 +82,12 @@
 			<section id="nearby" hidden>
 				<h2>What it could be</h2>
 				<p id="margin-note">If each amount could be off by:</p>
-				<div class="choices" role="radiogroup" aria-label="How far off each amount could be">
+				<div class="choices" id="margin-choices" role="radiogroup" aria-label="How far off each amount could be">
 					<label><input type="radio" name="margin" value="2"><span>±2</span></label>
 					<label><input type="radio" name="margin" value="5" checked><span>±5</span></label>
 					<label><input type="radio" name="margin" value="10"><span>±10</span></label>
 				</div>
+				<p id="nearby-note"></p>
 				<div id="nearby-list"></div>
 			</section>
 			<div id="charts"></div>
@@ -116,7 +117,7 @@
 					</section>
 					<section class="part">
 						<h3>What it could be</h3>
-						<p>Amounts judged by eye are often off by 5 or more. This tries 2,000 versions of your rock, each amount nudged up or down at random, and shows how often each name came up. It only covers slips in the amounts, not a mineral you’ve mistaken for another.</p>
+						<p>Amounts judged by eye are often off by 5 or more. This tries 2,000 versions of your rock, each amount nudged up or down at random, and shows how often each name came up. If the same name comes up every time, your rock is safely inside its field. It waits until everything is filled in, and it only covers slips in the amounts, not a mineral you’ve mistaken for another or missed.</p>
 					</section>
 					<section class="part">
 						<h3>Plutonic and volcanic</h3>

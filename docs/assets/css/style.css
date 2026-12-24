@@ -10,13 +10,14 @@
 
 /* The bar at the top: one piece for each mineral, and the empty end is what's left */
 .tool #total { margin-bottom: 0.8rem; }
-.total-row { display: flex; align-items: center; gap: 0.8rem; }
-#total-meter { display: flex; flex: 1; gap: 2px; min-width: 0; height: 24px; border-radius: 8px; background: var(--pill-bg); overflow: hidden; }
-#total-meter span { flex: none; box-sizing: border-box; min-width: 2px; margin-right: -2px; border-right: 2px solid var(--bg); background: var(--brand); color: var(--brand-ink); font-size: 0.8rem; font-weight: 600; line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; }
-#total-left { flex: none; min-width: 4.6rem; text-align: right; font-variant-numeric: tabular-nums; }
-#total-left.over { color: var(--danger); }
-#total-list { display: flex; flex-wrap: wrap; gap: 0.3rem; max-height: 4.6rem; margin-top: 0.5rem; overflow-y: auto; }  /* two lines at most, so the bar never covers much of a phone */
-.tool #total-list button { flex: none; gap: 0.25rem; min-height: 32px; padding: 0 0.55rem; font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+#total-meter { display: flex; height: 24px; border-radius: 8px; background: var(--pill-bg); overflow: hidden; }
+#total-meter span { flex: none; box-sizing: border-box; min-width: 2px; border-right: 2px solid var(--bg); background: var(--brand); color: var(--brand-ink); font-size: 0.8rem; font-weight: 600; line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; }
+/* Under it, a pill for each mineral in the bar's filled colour, and what's left in its empty colour */
+.total-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.3rem; margin-top: 0.5rem; }
+#total-list { display: flex; flex: 1; flex-wrap: wrap; gap: 0.3rem; min-width: 0; max-height: 4.6rem; overflow-y: auto; }  /* two lines at most, so the bar never covers much of a phone */
+.tool #total-list button { flex: none; gap: 0.25rem; min-height: 32px; padding: 0 0.55rem; background: var(--brand); color: var(--brand-ink); font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+#total-left { flex: none; padding: 0 0.7rem; border-radius: 16px; background: var(--pill-bg); font-size: 0.85rem; line-height: 32px; font-variant-numeric: tabular-nums; }
+#total-left.over { background: var(--danger); color: var(--danger-ink); }
 
 /* Minerals tucked away until they're needed */
 .more-minerals { margin-top: 1rem; }

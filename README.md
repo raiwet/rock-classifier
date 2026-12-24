@@ -12,6 +12,7 @@ Live at **[raiwet.ca/rock-classifier](https://raiwet.ca/rock-classifier/)**, ser
 | `docs/assets/css/style.css` | This tool's own styles |
 | `docs/assets/js/charts.js` | Triangles and their fields: finds the field a point is in, and works out its corners |
 | `docs/assets/js/conventions.js` | The rock types and conventions, with their limits. To add a convention, start here |
+| `docs/assets/js/rocks.js` | A description of every rock. To change one, edit its line |
 | `docs/assets/js/app.js` | The page itself |
 | `docs/assets/svg/icon.svg`, `docs/assets/png/icon.png` | Its icon (the PNG is for home screens) |
 
@@ -25,7 +26,9 @@ Live at **[raiwet.ca/rock-classifier](https://raiwet.ca/rock-classifier/)**, ser
 
 **Its own additions, not from a published scheme:** "Hornblende-bearing" and "Olivine-bearing" gabbros, for rocks with both of those minerals (the published charts take one at a time), and counting a gap up to 100% as dark minerals. The IUGS splits tephrite from basanite on olivine in the norm; this uses the olivine typed in.
 
-**Not covered yet:** the BGS names for igneous and sedimentary rocks, metamorphic names that depend on more than amounts (like greenschist, granulite and hornfels), and anything named from chemistry (TAS).
+**The descriptions** (`rocks.js`) are general geology, written for this tool rather than taken from one source.
+
+**Not covered yet:** the BGS names for igneous and sedimentary rocks, metamorphic names that depend on more than amounts (like greenschist, granulite and hornfels), and anything that needs chemistry (TAS, S- and I-type granites, tholeiitic and calc-alkaline series).
 
 ## Tests
 

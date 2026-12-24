@@ -64,6 +64,9 @@
 		return el('div', { className: 'amount-box' }, label, input);
 	}
 
+	// A rock's description, or several when the name could be more than one
+	const describe = name => { const found = Rocks.describe(name); return found.map(rock => el('p', {}, ...(found.length > 1 ? [el('b', { textContent: `${rock.name}: ` })] : []), rock.text)); };
+
 	// ── The name, and everything that goes with it ──
 	let answer = null;  // what Copy copies
 	function update() {
@@ -89,6 +92,7 @@
 		$('rock-name').classList.toggle('muted', !name);
 		$('rock-note').textContent = problem || (name ? convention.source : 'Type in what it\u2019s made of. Percentages or point counts both work.');
 		const scaled = name && total > 0 && Math.abs(total - 100) > 0.5 && !(convention.prepare && convention.prepare(amounts).gap) ? [`It adds up to ${Math.round(total * 10) / 10}, so it was rescaled to 100.`] : [];
+		$('rock-description').replaceChildren(...(name ? describe(name) : []));
 		$('facts').replaceChildren(...[...facts, ...notes, ...scaled].map(text => el('li', { textContent: text })));
 		$('copy').disabled = !name;
 		$('clear').disabled = !Object.values(typed[type.id] || {}).some(Boolean);
@@ -149,7 +153,11 @@
 		const place = ([top, left, right], upsideDown) => [(WIDTH - SIDE) / 2 + SIDE * (right + top / 2) / 100, MARGIN + HEIGHT + (upsideDown ? 1 : -1) * HEIGHT * top / 100];
 		const spot = el('p', { className: 'field-name' }), key = el('ol', { className: 'field-key' }), codes = new Map();
 		const picture = drawn('svg', { viewBox: `0 0 ${WIDTH} ${MARGIN * 2 + HEIGHT * halves.length}`, role: 'img', 'aria-label': `${chart.title} chart${current ? `, with this rock in ${current.name}` : ''}` });
-		const say = field => { spot.textContent = field ? field.name : 'Tap a field to see its name.'; };
+		const about = el('div', { className: 'field-description' });
+		const say = (field, tapped) => {
+			spot.textContent = field ? field.name : 'Tap a field to see its name.';
+			about.replaceChildren(...(field && tapped ? describe(field.name) : []));  // the rock's own is already with its name, above
+		};
 		for (const half of halves) half.fields.forEach((field, i) => {
 			const code = field.code || String(i + 1), shape = Charts.corners(half, field).map(corner => place(corner, half.upsideDown)), [x, y] = middle(shape);
 			const made = drawn('path', { d: `M${shape.map(corner => corner.map(value => value.toFixed(1)).join(' ')).join('L')}Z`, class: field === current ? 'field current-field' : 'field' }, drawn('title', {}, field.name));
@@ -157,7 +165,7 @@
 				const again = made.classList.contains('picked-field');
 				picture.querySelectorAll('.picked-field').forEach(other => other.classList.remove('picked-field'));
 				made.classList.toggle('picked-field', !again);
-				say(again ? current : field);
+				say(again ? current : field, !again);
 			});
 			picture.append(made, drawn('text', { x: x.toFixed(1), y: (y + 3.5).toFixed(1), class: field === current ? 'field-code current-code' : 'field-code' }, code));
 			codes.set(code, field.name);
@@ -175,13 +183,29 @@
 		}
 		for (const [code, name] of codes) key.append(el('li', {}, el('b', { textContent: code }), ` ${name}`));
 		say(current);
-		return el('section', { className: 'rock-chart' }, el('h2', { textContent: chart.title }), picture, spot, el('details', {}, el('summary', { textContent: 'All the fields' }), key));
+		return el('section', { className: 'rock-chart' }, el('h2', { textContent: chart.title }), picture, spot, about, el('details', {}, el('summary', { textContent: 'All the fields' }), key));
 	}
 	function poleLines(name, stacked, x) {
 		if (!stacked || !name.includes(' ')) return [name];
 		const [first, ...rest] = name.split(' ');
 		return [drawn('tspan', { x, dy: -14 }, first), drawn('tspan', { x, dy: 14 }, rest.join(' '))];
 	}
+
+	// ── Every rock, in a pop-up ──────────────────
+	for (const { title, note, rocks } of Rocks.GROUPS) $('rocks-list').append(el('section', { className: 'part' }, el('h3', { textContent: title }), ...(note ? [el('p', { className: 'muted', textContent: note })] : []),
+		el('dl', {}, ...Object.entries(rocks).map(([name, text]) => el('div', { className: 'rock-entry' }, el('dt', { textContent: name }), el('dd', { textContent: text }))))));
+	function findRocks() {
+		const words = $('rocks-search').value.toLowerCase().split(/\s+/).filter(Boolean), wanted = text => words.every(word => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(other => other.startsWith(word)));
+		let count = 0;
+		for (const part of $('rocks-list').children) {
+			for (const entry of part.querySelectorAll('.rock-entry')) { entry.hidden = !wanted(`${entry.firstChild.textContent} ${entry.lastChild.textContent}`); if (!entry.hidden) count++; }
+			part.hidden = !part.querySelector('.rock-entry:not([hidden])');
+		}
+		$('rocks-status').textContent = !words.length ? '' : count ? `${count} ${count === 1 ? 'rock' : 'rocks'}` : 'Nothing matches. Try fewer letters.';
+	}
+	$('rocks-search').addEventListener('input', findRocks);
+	$('rocks-search').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+	$('open-rocks').addEventListener('click', () => { $('rocks-search').value = ''; findRocks(); $('rocks').showModal(); $('rocks').querySelector('.dialog-body').scrollTop = 0; });
 
 	// ── Buttons ──────────────────────────────────
 	$('copy').addEventListener('click', async () => {
@@ -209,6 +233,6 @@
 		update();
 	}
 	document.querySelector('main').addEventListener('change', e => { if (e.target.type === 'radio') update(); });
-	document.addEventListener('input', () => { $('undo').hidden = true; });
+	$('types').addEventListener('input', () => { $('undo').hidden = true; });
 	update();
 })();

@@ -8,7 +8,7 @@
 	stops the page from making data requests. What's typed in is kept until the tab is closed.
 
 	The conventions and their limits are in conventions.js, the chart geometry is in charts.js,
-	and the page is in app.js.
+	the descriptions are in rocks.js, and the page is in app.js.
 -->
 <html lang="en">
 	<head>
@@ -56,7 +56,7 @@
 			<h1>Rock Classifier</h1>
 
 			<div class="choices" id="rock-types" role="radiogroup" aria-label="Rock type"></div>
-			<div class="pin" id="total">
+			<div class="pin pin-keyboard" id="total">
 				<div class="total-row">
 					<div id="total-meter" role="img"></div>
 					<b id="total-left"></b>
@@ -70,6 +70,7 @@
 					<h2 id="rock-name"></h2>
 					<p id="rock-note" class="muted"></p>
 				</div>
+				<div id="rock-description"></div>
 				<p id="others" hidden></p>
 				<ul id="facts"></ul>
 				<div class="row">
@@ -92,6 +93,7 @@
 
 			<div class="foot">
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+				<button type="button" id="open-rocks"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 17l4-9 6-4 6 5 2 8-4 3H6z"/><path d="M7 8l5 5 7-4M12 13l-2 7"/></svg><span>Rocks</span></button>
 			</div>
 			<dialog id="guide" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
@@ -101,6 +103,15 @@
 						<p>Pick a rock type, then type in how much of each mineral there is. Leave a box empty if you didn’t look for it, and type 0 if you looked and it isn’t there.</p>
 						<p>Percentages and point counts both work: whatever it adds up to is rescaled to 100. For igneous rocks, if you leave out the dark minerals and the rest falls short of 100, the gap is counted as dark minerals.</p>
 						<p>The bar at the top fills up as you type and shows how much is left. Tap a mineral under it to go back to its box.</p>
+					</section>
+					<section class="part">
+						<h3>How to read the charts</h3>
+						<p>Each corner is 100% of one thing, and the side across from it is 0%. A dot in the exact middle is a third of each. The closer the dot is to a corner, the more of that mineral there is.</p>
+						<p>To read one mineral, start at the side across from its corner (0%) and count up to the corner (100%). The horizontal lines are the easiest: on the QAPF chart, the line at the bottom of the granites is 20% quartz, and the one at the top is 60%.</p>
+						<p>The slanted lines on the QAPF chart show how the two feldspars split. Everywhere along one of those lines, plagioclase is the same share of all the feldspar: 10%, 35%, 65% or 90%, from left to right. In the bottom half, the big fields use 10%, 50% and 90%.</p>
+						<p><b>The diamond</b> is two triangles back to back. Quartz is the top, and feldspathoids are the bottom. They don’t crystallize together, so a rock is in one half or the other.</p>
+						<p><b>An example.</b> A rock has 25% quartz, 22% alkali feldspar, 40% plagioclase and 13% biotite. Leave out the biotite, and the other three add up to 87. Out of 100, that’s 29 quartz, 25 alkali feldspar and 46 plagioclase. Quartz is between 20 and 60, so it’s in the granite row. Plagioclase is 46 of the 71 feldspar, or just under 65%, so it’s a monzogranite, right beside the line to granodiorite.</p>
+						<p>The filled field is your rock’s, and the dot is where it sits in it. Tap any other field for its name and description. A dot near a line means either name is fair.</p>
 					</section>
 					<section class="part">
 						<h3>What it could be</h3>
@@ -130,8 +141,22 @@
 						<p>Greenschist, blueschist, granulite, hornfels, migmatite and mylonite depend on more than amounts, so this won’t suggest them.</p>
 					</section>
 					<section class="part">
-						<h3>Before you put it in a report</h3>
-						<p>The names follow published limits, but a name is only as good as the amounts behind it. A rock near a line could fairly be called either name, so say how you measured it and which convention you used.</p>
+						<h3>S-type, I-type, tholeiitic and calc-alkaline</h3>
+						<p>This tool can’t tell you these. They describe where a magma came from and how it changed, and they need a chemical analysis.</p>
+						<p><b>Granite types.</b> Hornblende and titanite point to I-type (from igneous rock). Cordierite, garnet, sillimanite and muscovite together point to S-type (from sediment). Muscovite alone doesn’t settle it, because very evolved I-types have it too. The chemical test is how much aluminium there is next to calcium, sodium and potassium: above 1.1 suggests S-type.</p>
+						<p><b>Magma series.</b> Tholeiitic and calc-alkaline rocks can have the same minerals. They’re split with an AFM chart (alkalis, iron and magnesium) or with trace elements. In old or altered volcanic rocks, trace elements are safer, because alkalis move.</p>
+					</section>
+					<section class="part">
+						<h3>What to watch for</h3>
+						<ul>
+							<li><b>Point counts beat estimates.</b> Judging by eye, people tend to put dark minerals too high. Use a comparison chart, or count points on a slab or thin section.</li>
+							<li><b>Look at enough rock.</b> The coarser the grains, the bigger the piece you need. One core piece of a pegmatite or a banded gneiss says little about the whole.</li>
+							<li><b>Altered rocks mislead.</b> Sericite, chlorite, clay, silica and carbonate can replace the first minerals. Count what was there before if you can still tell, or name the rock “altered” and say how.</li>
+							<li><b>Watch the lookalikes.</b> Nepheline and quartz, plagioclase and alkali feldspar, and the two pyroxenes are easy to swap. Staining or a thin section settles most of them.</li>
+							<li><b>Fine-grained rocks</b> need a thin section or chemistry. Crystals you can see in a lava are only part of it, so don’t name it from those alone.</li>
+							<li><b>A name says what it’s made of,</b> not how old it is, where it formed or what it’s worth. The settings in the descriptions are the usual ones, not proof.</li>
+							<li><b>Say how you got it.</b> A rock near a line could fairly be called either name. In a report, give the amounts, how you measured them, and the convention.</li>
+						</ul>
 					</section>
 					<section class="part">
 						<h3>Privacy</h3>
@@ -139,9 +164,19 @@
 					</section>
 				</div>
 			</dialog>
+			<dialog id="rocks" aria-labelledby="rocks-title">
+				<div class="dialog-head"><h2 id="rocks-title">Rocks</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<label for="rocks-search">Find a rock, or a word like “arc”, “nickel” or “pink”</label>
+					<input type="text" id="rocks-search" autocomplete="off" enterkeyhint="done">
+					<p id="rocks-status" class="muted" role="status"></p>
+					<div id="rocks-list"></div>
+				</div>
+			</dialog>
 		</main>
 		<script src="assets/js/charts.js"></script>
 		<script src="assets/js/conventions.js"></script>
+		<script src="assets/js/rocks.js"></script>
 		<script src="assets/js/app.js"></script>
 	</body>
 </html>

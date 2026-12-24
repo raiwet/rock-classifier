@@ -34,6 +34,8 @@
 #rock-name { margin: 0; font-size: 1.6rem; line-height: 1.25; overflow-wrap: anywhere; }
 .tool #rock-note { margin: 0.2rem 0 0; }
 .tool #others { margin: 0.6rem 0 0; font-weight: 600; }
+#rock-description { margin-top: 0.7rem; }
+#rock-description p + p { margin-top: 0.5rem; }
 #facts { margin: 0.8rem 0 0; padding-left: 1.2rem; }
 #facts:empty { display: none; }
 #clear { background: var(--bg); }
@@ -54,9 +56,18 @@
 .pole-right { text-anchor: end; }
 .rock-point { fill: var(--text); stroke: var(--bg); stroke-width: 3; pointer-events: none; }
 .tool .field-name { min-height: 1.6rem; margin: 0.6rem 0 0; font-weight: 600; text-align: center; }
+.field-description { max-width: 34rem; margin: 0.3rem auto 0; }
+.field-description p + p { margin-top: 0.5rem; }
 .rock-chart summary { padding: 0.5rem 0; font-size: 1rem; cursor: pointer; }
 .field-key { margin: 0.4rem 0 0; padding: 0; list-style: none; }
 .field-key b { display: inline-block; min-width: 2.2rem; }
+
+/* Every rock */
+#rocks { width: min(44rem, calc(100% - 1.5rem)); height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem)); }  /* the same size whatever is found */
+#rocks dl { margin: 0; }
+.rock-entry { padding: 0.6rem 0; border-top: 1px solid var(--pill-bg); }
+.rock-entry dt { font-weight: 600; }
+.rock-entry dd { margin: 0; }
 
 @media (min-width: 700px) {
 	.amount-boxes { grid-template-columns: repeat(4, minmax(0, 1fr)); }

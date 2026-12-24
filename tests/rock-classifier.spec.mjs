@@ -6,7 +6,7 @@ import { test, expect, toolTests } from './.site/tests/kit/common.mjs';
 toolTests({ name: 'Rock Classifier' });
 
 const script = name => fs.readFile(`../docs/assets/js/${name}.js`, 'utf8');
-const { Charts, Conventions } = vm.runInNewContext(`${await script('charts')}; ${await script('conventions')}; ({ Charts, Conventions })`);
+const { Charts, Conventions, Rocks } = vm.runInNewContext(`${await script('charts')}; ${await script('conventions')}; ${await script('rocks')}; ({ Charts, Conventions, Rocks })`);
 const conventionOf = (type, id) => { const { conventions } = Conventions.ROCK_TYPES.find(rock => rock.id === type); return conventions.find(convention => convention.id === id) || conventions[0]; };
 // Boxes that aren't given are left empty, as on the page
 const classify = (type, id, amounts, answers) => {
@@ -113,6 +113,22 @@ test('every box has a short name for the bar, and no two in a rock type share on
 	}
 });
 
+test('every rock it can name has a description', () => {
+	const names = Conventions.CHARTS.flatMap(chart => chart.fields.map(field => field.name)).filter(name => name !== 'No volcanic name');
+	// The ones that aren't fields on a chart
+	names.push('Olivine norite', 'Olivine gabbronorite', 'Pyroxene hornblende gabbro', 'Pyroxene hornblende norite', 'Pyroxene hornblende gabbronorite', 'Peridotite', 'Ultramafic rock', 'Ultramafic volcanic rock', 'Mudrock', 'Mudstone', 'Wackestone', 'Packstone', 'Grainstone', 'Floatstone', 'Rudstone', 'Boundstone', 'Crystalline carbonate',
+		'Slate', 'Phyllite', 'Schist', 'Gneiss', 'Granofels', 'Quartzite', 'Serpentinite', 'Marble', 'Pure marble', 'Calc-silicate rock', 'Carbonate-silicate rock', 'Metacarbonate rock', 'Eclogite', 'Amphibolite', 'Metafelsic rock', 'Metamafic rock', 'Meta-ultramafic rock');
+	for (const name of names) {
+		const parts = name.split(/,? or |, /), found = Rocks.describe(name);
+		expect(found.length, name).toBe(parts.length);
+		// By its own name, not only by the rock at its end
+		found.forEach((rock, i) => expect(rock.name.toLowerCase(), name).toBe(parts[i].toLowerCase().replace(/^(foid-bearing|calcareous) /, '')));
+	}
+	expect(Rocks.describe('Garnet-bearing muscovite-biotite-quartz schist').map(rock => rock.name)).toEqual(['Schist']);
+	expect(Rocks.describe('Diorite or gabbro, or anorthosite').map(rock => rock.name)).toEqual(['Diorite', 'Gabbro', 'Anorthosite']);
+	expect(Rocks.describe('Foid-bearing syenite')[0].text).toContain('under 10% feldspathoid');
+});
+
 test('a rock right on a line goes to the field above it', () => {
 	expect(classify('plutonic', 'iugs', igneous(20, 40, 40, 0)).name).toBe('Monzogranite');
 	expect(classify('plutonic', 'iugs', igneous(19.9, 40.05, 40.05, 0)).name).toBe('Quartz monzonite');
@@ -214,6 +230,45 @@ test('metamorphic: a tucked-away mineral opens from the bar, and only the right 
 	await page.reload();
 	await expect(page.locator('#rock-name')).toHaveText('Pelite');
 	await expect(page.locator('#metamorphic-kyanite')).toBeVisible();
+});
+
+test('descriptions show with the name, in a tapped field, and in the list of rocks', async ({ page }) => {
+	await page.goto('./');
+	await page.locator('#plutonic-plagioclase').fill('60');
+	await page.locator('#plutonic-olivine').fill('40');
+	await page.click('label:has([value="calcic"])');
+	await expect(page.locator('#rock-description')).toContainText('troutstone');
+	await page.locator('.field', { has: page.locator('title', { hasText: /^Tonalite$/ }) }).click();
+	await expect(page.locator('.field-description').first()).toContainText('trondhjemite');
+	await page.click('#open-rocks');
+	await page.fill('#rocks-search', 'nickel');
+	await expect(page.locator('.rock-entry:visible dt')).toContainText(['Norite', 'Peridotite']);
+	await page.fill('#rocks-search', 'zzz');
+	await expect(page.locator('#rocks-status')).toContainText('Nothing matches');
+	await page.click('#rocks [data-close]');
+	await expect(page.locator('#rocks')).toBeHidden();
+});
+
+// Chrome doesn't slide the page the way an iPhone does, so this stands in for it
+test('with an iPhone keyboard up, the bar follows what is on screen', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.addInitScript(() => {
+		const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+		Object.defineProperty(window, 'visualViewport', { value: viewport });
+		window.keyboard = (height, offsetTop) => { Object.assign(viewport, { height, offsetTop }); viewport.dispatchEvent(new Event('resize')); viewport.dispatchEvent(new Event('scroll')); };
+	});
+	await page.goto('./');
+	await page.evaluate(() => scrollTo(0, 500));
+	const top = () => page.locator('#total').evaluate(bar => Math.round(bar.getBoundingClientRect().top));
+	await expect.poll(top).toBe(0);
+	await page.locator('#plutonic-olivine').focus();
+	await page.evaluate(() => window.keyboard(450, 120));
+	await expect.poll(top).toBe(120);
+	await page.evaluate(() => window.keyboard(800, 24));  // put away, though Safari can leave a few pixels behind
+	await expect.poll(top).toBe(0);
+	// A box that ends up behind the bar is brought out from under it
+	await page.evaluate(() => { const box = document.getElementById('plutonic-olivine'); scrollBy(0, box.getBoundingClientRect().top - 130); window.keyboard(450, 120); });
+	await expect.poll(() => page.evaluate(() => document.getElementById('plutonic-olivine').getBoundingClientRect().top - document.getElementById('total').getBoundingClientRect().bottom)).toBeGreaterThan(0);
 });
 
 test('a refresh keeps the rock, and Clear can be undone', async ({ page }) => {

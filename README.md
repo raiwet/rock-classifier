@@ -4,6 +4,13 @@ Type in what a rock is made of, and get its name, the chart, and the names it co
 
 Live at **[raiwet.ca/rock-classifier](https://raiwet.ca/rock-classifier/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **A name is only as good as the amounts typed in.** Amounts by eye are often off by 10% or more, which is enough to change the name. That's why it lists the names it could nearly be.
+- **Lava names from chemistry need fresh rock.** Weathering and alteration move sodium, potassium and calcium, so TAS, AFM and the aluminium index can all be wrong for altered or metamorphosed rock.
+- **The Zr/Y and Th/Yb limits (Ross and Bédard, 2009) haven't been checked against the paper.** The Geochemistry Guide uses the same ones, and says they're from memory.
+- **It names one sample.** What it means for a map or a report is up to a geologist.
+
 ## Files
 
 | File | What it is |
